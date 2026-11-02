@@ -26,6 +26,7 @@ Designs for everything below are on the v4 Design canvas.
 ## Daemon
 
 - [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
+- [ ] Shells run `pk migrate` (or its logic) once on first launch
 - [ ] Shells call the same install on first run (macOS app: SMAppService instead of a raw plist)
 - [x] Windows: the logon task is registered from XML (no 72 h run limit, logs to `%LOCALAPPDATA%\PortKiller\pkd.log` via `pkd --log-file`)
 - [x] Windows: a crashed `pkd` was not restarted (Task Scheduler only retries launch failures). The task now runs `pkd --supervise`, which restarts the daemon on a non-zero exit with backoff and exits with it on `pk daemon stop`. Verified: kill → back in ~3 s, stop stays stopped, uninstall leaves no process
@@ -57,7 +58,7 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] macOS v3 bugs to not carry over: Kill All ignoring filters, Force Kill calling normal kill, unwired ⌘R/T/K, "Show Window" opening a missing sponsors window, no UI for `refreshInterval`, duplicated K8s UI, ~530 raw spacing / ~160 raw colors bypassing tokens
 - [ ] Windows: WinUI shell on `pkd` (current app is WPF/.NET 9; README wrongly says WinUI 3)
 - [ ] Linux: GTK4 / tray shell on `pkd`, replacing the Python GTK3 scanner
-- [ ] Migration of v3 preferences (favorites, watched ports, auto-kill, webhooks, tunnels) into `config.toml` rules
+- [x] Migration of v3 preferences: `pk migrate [--dry-run] [--from FILE]` reads the macOS app (`defaults export com.portkiller.app`), `%LOCALAPPDATA%\PortKiller\settings.json`, `~/.config/port-killer/config.json`. Favorites → `favorites`, watched ports → opened/closed notify rules, auto-kill → `every 1m` + process glob + uptime → kill (+ notify), refresh interval and hide-system → `[scan]`, Kubernetes forwards → routes (started when v3 auto-started them, else printed as `pk forward`). Fixed rule ids make it idempotent. v3 never stored webhooks or tunnels; per-type notifications and port names/notes are reported as not carried over. Tested on all three
 - [ ] Share card renderer (1200×675 dark, 1080×1080 light) from a `CompareReport`
 - [ ] Onboarding, command palette, notifications through `alert`
 

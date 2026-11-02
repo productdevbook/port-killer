@@ -137,7 +137,7 @@ async fn matches(daemon: &Daemon, rule: &Rule, ctx: &Context) -> bool {
                 [&ctx.process, &ctx.service]
                     .into_iter()
                     .flatten()
-                    .any(|n| n.to_lowercase().contains(&needle))
+                    .any(|n| name_matches(&n.to_lowercase(), &needle))
             }
             Condition::Project { name } => ctx.project.as_deref() == Some(name.as_str()),
             Condition::Runtime { runtime } => ctx.runtime == Some(*runtime),
@@ -311,4 +311,42 @@ async fn post_json(url: &str, body: &serde_json::Value) -> anyhow::Result<()> {
     let status = child.wait().await?;
     anyhow::ensure!(status.success(), "webhook returned an error ({status})");
     Ok(())
+}
+
+/// Substring match, or a whole-name glob when the pattern has a `*`
+/// (`node*`, as v3 auto-kill rules were written)
+fn name_matches(name: &str, pattern: &str) -> bool {
+    if !pattern.contains('*') {
+        return name.contains(pattern);
+    }
+    let parts: Vec<&str> = pattern.split('*').collect();
+    let (first, last) = (parts[0], parts[parts.len() - 1]);
+    if name.len() < first.len() + last.len() || !name.starts_with(first) || !name.ends_with(last) {
+        return false;
+    }
+    let mut rest = &name[first.len()..name.len() - last.len()];
+    for part in &parts[1..parts.len() - 1] {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn process_patterns() {
+        assert!(name_matches("storybook", "story"));
+        assert!(name_matches("node", "node*"));
+        assert!(name_matches("nodemon", "node*"));
+        assert!(!name_matches("bun node", "node*"));
+        assert!(name_matches("python3.12", "py*3*"));
+        assert!(name_matches("uvicorn", "*corn"));
+        assert!(!name_matches("ab", "a*b*b"));
+        assert!(name_matches("anything", "*"));
+    }
 }

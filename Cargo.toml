@@ -27,6 +27,7 @@ directories = "6"
 jiff = "0.2"
 interprocess = { version = "2.4", features = ["tokio"] }
 netstat2 = "0.11"
+plist = "1"
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

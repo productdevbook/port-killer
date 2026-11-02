@@ -5,6 +5,7 @@
 
 mod fmt;
 mod local;
+mod migrate;
 mod service;
 mod ui;
 
@@ -127,6 +128,17 @@ enum Command {
     Routes,
     /// Full-screen live view: services, ports, routes, activity
     Ui,
+    /// Bring over settings from the v3 app: favorites, watched ports,
+    /// auto-kill rules, refresh interval, Kubernetes forwards
+    Migrate {
+        /// Read this file instead of the usual places: a `.plist` from
+        /// `defaults export com.portkiller.app`, or v3's settings.json / config.json
+        #[arg(long)]
+        from: Option<std::path::PathBuf>,
+        /// Show what would change without saving anything
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Stop a route
     Unexpose { id: String },
     /// Ports on the machines listed under [[machines]] in config.toml
@@ -282,6 +294,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Machines => machines(json).await,
         Command::Ui => ui::run().await,
+        Command::Migrate { from, dry_run } => migrate_cmd(from, dry_run, json).await,
         Command::Rules => {
             let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
             if json {
@@ -976,6 +989,155 @@ fn route_state(r: &Route) -> String {
     }
 }
 
+/// Windows children inherit every inheritable handle, including the pipe
+/// our stdout is (`pk daemon start | Out-Null`, ssh). A daemon holding it
+/// keeps the reader waiting forever, so take the flag off our own handles;
+/// the child gets its log file explicitly.
+#[cfg(windows)]
+fn keep_std_handles_private() {
+    use std::ffi::c_void;
+    unsafe extern "system" {
+        fn GetStdHandle(which: u32) -> *mut c_void;
+        fn SetHandleInformation(handle: *mut c_void, mask: u32, flags: u32) -> i32;
+    }
+    const HANDLE_FLAG_INHERIT: u32 = 1;
+    // STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+    for which in [-10i32, -11, -12] {
+        // SAFETY: plain Win32 calls on this process's own standard handles
+        unsafe {
+            let h = GetStdHandle(which as u32);
+            if !h.is_null() && h as isize != -1 {
+                SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
+}
+
+// ---- v3 migration ----------------------------------------------------------
+
+async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool) -> Result<()> {
+    let sources = match from {
+        Some(path) => vec![migrate::read_file(&path)?],
+        None => migrate::discover()?,
+    };
+    if sources.is_empty() {
+        if json {
+            return print_json(&json!({ "sources": [] }));
+        }
+        println!("No v3 settings found on this machine.");
+        return Ok(());
+    }
+    let mut c = daemon().await?;
+    let mut config: portkiller_proto::Config = c.call(m::CONFIG_GET, Value::Null).await?;
+    let routes: Vec<Route> = c.call(m::ROUTES_LIST, Value::Null).await?;
+
+    let mut report = Vec::new();
+    let mut changed = false;
+    for v3 in &sources {
+        let out = migrate::apply(v3, &mut config);
+        changed |= !out.is_empty();
+        let mut forwards = Vec::new();
+        for f in v3.forwards.iter().filter(|f| f.is_enabled) {
+            let taken = routes.iter().any(|r| {
+                r.spec.local_port == f.local_port
+                    && !matches!(
+                        r.state,
+                        RouteState::Stopped { .. } | RouteState::Failed { .. }
+                    )
+            });
+            let started = if v3.forwards_auto_start && !dry_run && !taken {
+                let r: Result<Route, _> = c.call(m::ROUTES_START, f.spec()).await;
+                match r {
+                    Ok(r) => Some(Ok(r.id)),
+                    Err(e) => Some(Err(e.to_string())),
+                }
+            } else {
+                None
+            };
+            forwards.push((f, taken, started));
+        }
+
+        if json {
+            report.push(json!({
+                "source": v3.source,
+                "favorites": out.favorites,
+                "rules": out.rules,
+                "settings": out.settings,
+                "forwards": forwards.iter().map(|(f, taken, started)| json!({
+                    "name": f.name,
+                    "local_port": f.local_port,
+                    "running": taken,
+                    "started": started.as_ref().and_then(|s| s.as_ref().ok()),
+                    "error": started.as_ref().and_then(|s| s.as_ref().err()),
+                })).collect::<Vec<_>>(),
+                "unsupported": v3.unsupported,
+            }));
+            continue;
+        }
+        println!("{}", bold(&format!("From the {}", v3.source)));
+        if out.is_empty() && forwards.is_empty() {
+            println!("  nothing new");
+        }
+        if !out.favorites.is_empty() {
+            let ports: Vec<String> = out.favorites.iter().map(|p| format!(":{p}")).collect();
+            println!("  favorites   {}", ports.join(" "));
+        }
+        for r in &out.rules {
+            println!("  rule        {r}");
+        }
+        for s in &out.settings {
+            println!("  setting     {s}");
+        }
+        for (f, taken, started) in &forwards {
+            let line = match started {
+                Some(Ok(id)) => format!("started as {id}"),
+                Some(Err(e)) => format!("could not start: {e}"),
+                None if *taken => "already running".into(),
+                None => {
+                    let ctx = match &f.kube_context {
+                        Some(c) => format!(" --context {c}"),
+                        None => String::new(),
+                    };
+                    format!(
+                        "run `pk forward svc/{} {}:{} -n {}{ctx}`",
+                        f.service, f.local_port, f.remote_port, f.namespace
+                    )
+                }
+            };
+            println!(
+                "  forward     {} :{} {}",
+                f.name,
+                f.local_port,
+                muted(&line)
+            );
+        }
+        if !v3.unsupported.is_empty() {
+            println!(
+                "  {}",
+                muted(&format!("not carried over: {}", v3.unsupported.join(", ")))
+            );
+        }
+    }
+
+    if changed && !dry_run {
+        let _: portkiller_proto::Config = c.call(m::CONFIG_SET, &config).await?;
+    }
+    if json {
+        return print_json(
+            &json!({ "dry_run": dry_run, "saved": changed && !dry_run, "sources": report }),
+        );
+    }
+    if dry_run {
+        println!("{}", muted("Dry run: nothing was saved."));
+    } else if changed {
+        println!(
+            "{}",
+            muted("Saved to config.toml. The v3 app's own settings are untouched.")
+        );
+    }
+    Ok(())
+}
+
 // ---- daemon ---------------------------------------------------------------
 
 async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
@@ -1039,6 +1201,14 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
                 use std::os::unix::process::CommandExt;
                 // Own process group: Ctrl-C in this terminal must not stop it
                 cmd.process_group(0);
+            }
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+                keep_std_handles_private();
             }
             cmd.spawn()
                 .with_context(|| format!("cannot start {}", exe.display()))?;

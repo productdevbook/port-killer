@@ -400,6 +400,8 @@ pub struct Route {
 #[serde(default)]
 #[derive(Default)]
 pub struct Config {
+    /// Ports pinned to the top in every shell
+    pub favorites: Vec<u16>,
     pub scan: ScanConfig,
     pub history: HistoryConfig,
     pub kill: KillConfig,
