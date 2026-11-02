@@ -404,6 +404,26 @@ pub struct Config {
     pub history: HistoryConfig,
     pub kill: KillConfig,
     pub rules: Vec<Rule>,
+    pub machines: Vec<Machine>,
+}
+
+/// Another computer whose ports PortKiller shows, reached over SSH
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Machine {
+    pub name: String,
+    /// `user@host` or a `~/.ssh/config` alias; key auth, no prompts
+    pub ssh: String,
+}
+
+/// One remote machine as of the last look
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MachineStatus {
+    pub name: String,
+    pub ssh: String,
+    /// Unix ms
+    pub checked_at: u64,
+    pub inventory: Option<portkiller_core::Inventory>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

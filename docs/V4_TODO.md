@@ -30,7 +30,8 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Windows: the logon task is registered from XML (no 72 h run limit, logs to `%LOCALAPPDATA%\PortKiller\pkd.log` via `pkd --log-file`)
 - [ ] Windows: a crashed `pkd` is not restarted. Task Scheduler's RestartOnFailure only covers launch failures; a repeating trigger would also undo `pk daemon stop`. Options: a tiny supervisor mode in `pkd`, or a real Windows service with the privileged helper
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
-- [ ] Machines: SSH remotes, agentless (run `pk ls --json` over ssh) and with `pkd` installed (forward the socket)
+- [x] Machines, agentless: `[[machines]]` in config.toml, `machines.list` runs `pk services --json` on each over SSH in parallel (15 s timeout, errors per machine); `pk machines` table; `pk --host <ssh> <any command>` runs it there with the terminal attached. Verified on the Linux VM (reachable + unreachable host, remote `ls` and `free`)
+- [ ] Machines: Windows remotes (OpenSSH there defaults to PowerShell/cmd; the PATH prefix is POSIX), and remotes with `pkd` installed (forward the socket for live events)
 - [ ] Per-port traffic bytes (see above), feeding the detail page and compare
 - [x] Clash events from `pk free`: `KillParams.clash_for` logs `:3000 was taken; freed it for `pnpm dev`` next to the kill (nothing when the port was already free)
 - [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)

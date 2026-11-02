@@ -30,6 +30,10 @@ struct Cli {
     #[arg(long, global = true)]
     json: bool,
 
+    /// Run on another machine over SSH (`user@host` or an ssh alias)
+    #[arg(long, global = true, env = "PK_HOST")]
+    host: Option<String>,
+
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -122,6 +126,8 @@ enum Command {
     Routes,
     /// Stop a route
     Unexpose { id: String },
+    /// Ports on the machines listed under [[machines]] in config.toml
+    Machines,
     /// Automations
     Rules,
     /// Print a shell completion script: `pk completions zsh > _pk`
@@ -167,6 +173,9 @@ async fn main() {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    if let Some(host) = &cli.host {
+        return on_host(host);
+    }
     let json = cli.json;
     match cli.command.unwrap_or(Command::Services) {
         Command::Services => services(json).await,
@@ -265,6 +274,7 @@ async fn run(cli: Cli) -> Result<()> {
             clap_complete::generate(shell, &mut Cli::command(), "pk", &mut std::io::stdout());
             Ok(())
         }
+        Command::Machines => machines(json).await,
         Command::Rules => {
             let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
             if json {
@@ -1079,6 +1089,68 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
             }
         },
     }
+}
+
+/// Re-run this exact command on `host` with the local terminal attached
+fn on_host(host: &str) -> Result<()> {
+    let mut args = Vec::new();
+    let mut raw = std::env::args().skip(1);
+    while let Some(a) = raw.next() {
+        if a == "--host" {
+            raw.next();
+        } else if !a.starts_with("--host=") {
+            args.push(a);
+        }
+    }
+    let tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    let status = std::process::Command::new("ssh")
+        .args(portkiller_proto::remote::ssh_args(host, &args, tty))
+        .status()
+        .context("cannot run ssh")?;
+    std::process::exit(status.code().unwrap_or(1));
+}
+
+async fn machines(json: bool) -> Result<()> {
+    let list: Vec<portkiller_proto::MachineStatus> =
+        daemon().await?.call(m::MACHINES_LIST, Value::Null).await?;
+    if json {
+        return print_json(&list);
+    }
+    if list.is_empty() {
+        println!(
+            "No machines. Add them to config.toml:\n\n  [[machines]]\n  name = \"build box\"\n  ssh = \"me@buildbox\""
+        );
+        return Ok(());
+    }
+    let mut t = Table::new(&["MACHINE", "SSH", "SERVICES", "PORTS", "STATUS"]);
+    for mch in &list {
+        let (services, ports, status) = match (&mch.inventory, &mch.error) {
+            (Some(inv), _) => (
+                inv.services.len().to_string(),
+                inv.services
+                    .iter()
+                    .flat_map(|s| s.ports.iter().map(|p| format!(":{p}")))
+                    .take(6)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                "ok".to_string(),
+            ),
+            (None, e) => ("—".into(), String::new(), e.clone().unwrap_or_default()),
+        };
+        t.row(vec![
+            bold(&mch.name),
+            muted(&mch.ssh),
+            services,
+            ports,
+            status,
+        ]);
+    }
+    t.print();
+    println!(
+        "{}",
+        muted("Details: pk --host <ssh> (any command runs there, e.g. pk --host box kill :3000)")
+    );
+    Ok(())
 }
 
 /// Rust ignores SIGPIPE, so `pk ls | head` panics on the closed pipe. A CLI

@@ -1,7 +1,7 @@
 //! Method dispatch
 
 use crate::daemon::Daemon;
-use crate::{compare, config, kill, scanloop};
+use crate::{compare, config, kill, machines, scanloop};
 use portkiller_core::{Actor, Event, EventKind, Inventory, ProcessType, now_ms};
 use portkiller_proto::{
     CompareQuery, CompareWatch, Config, EventsQuery, HistoryQuery, KillParams, ListPorts,
@@ -91,6 +91,7 @@ pub async fn dispatch(
             reply(save_config(daemon, c).await?.rules)
         }
         m::ROUTES_LIST => reply(daemon.routes.list()),
+        m::MACHINES_LIST => reply(machines::list(daemon).await),
         m::ROUTES_START => reply(daemon.routes.start(parse::<RouteSpec>(params)?).await?),
         m::ROUTES_STOP => {
             let RouteId { id } = parse(params)?;

@@ -18,6 +18,7 @@
 //! | `routes.list`     | –                   | `[Route]`         |
 //! | `routes.start`    | [`RouteSpec`]       | [`Route`]         |
 //! | `routes.stop`     | [`RouteId`]         | [`Route`]         |
+//! | `machines.list`   | –                   | `[MachineStatus]` |
 //! | `config.get`      | –                   | [`Config`]        |
 //! | `config.set`      | [`Config`]          | [`Config`]        |
 //!
@@ -53,6 +54,7 @@ pub const RULES_SET: &str = "rules.set";
 pub const ROUTES_LIST: &str = "routes.list";
 pub const ROUTES_START: &str = "routes.start";
 pub const ROUTES_STOP: &str = "routes.stop";
+pub const MACHINES_LIST: &str = "machines.list";
 pub const CONFIG_GET: &str = "config.get";
 pub const CONFIG_SET: &str = "config.set";
 

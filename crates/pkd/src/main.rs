@@ -13,6 +13,7 @@ mod config;
 mod daemon;
 mod handlers;
 mod kill;
+mod machines;
 mod routes;
 mod rules;
 mod scanloop;

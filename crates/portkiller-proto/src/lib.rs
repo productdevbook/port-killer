@@ -11,6 +11,7 @@
 
 pub mod endpoint;
 pub mod methods;
+pub mod remote;
 pub mod rpc;
 pub mod types;
 
