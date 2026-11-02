@@ -13,9 +13,9 @@ use fmt::{Table, bold, bytes, clock, coral, muted, parse_duration, uptime};
 use portkiller_core::{Event, EventKind, Inventory, KillMode, Runtime, Service, now_ms};
 use portkiller_proto::client::{Client, ClientError};
 use portkiller_proto::{
-    CompareReport, CompareWatch, EventsQuery, HistoryQuery, KillOutcome, KillParams, ListPorts,
-    PortRow, Route, RouteId, RouteKind, RouteSpec, RouteState, Rule, Sample, Status, Subscribe,
-    Topic, methods as m,
+    CompareQuery, CompareReport, CompareWatch, EventsQuery, HistoryQuery, KillOutcome, KillParams,
+    ListPorts, PortRow, Route, RouteId, RouteKind, RouteSpec, RouteState, Rule, Sample, Status,
+    Subscribe, Topic, methods as m,
 };
 use serde_json::{Value, json};
 
@@ -717,48 +717,113 @@ fn spark(values: impl Iterator<Item = f64>) -> String {
 async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) -> Result<()> {
     let ms = parse_duration(duration).map_err(anyhow::Error::msg)?;
     let mut caller = daemon().await?;
+    let started = now_ms();
+    let watched = ports.clone();
     let watch = tokio::spawn(async move {
         caller
             .call::<_, CompareReport>(
                 m::COMPARE_WATCH,
                 CompareWatch {
-                    ports,
+                    ports: watched,
                     duration_ms: ms,
                 },
             )
             .await
     });
 
-    // Progress on a second connection while the first waits for the report
+    // Live table on a second connection while the first waits for the report.
+    // It goes to stderr and is erased, so stdout only gets the final table.
     if !json && std::io::IsTerminal::is_terminal(&std::io::stderr()) {
-        let started = now_ms();
-        let mut ticker = tokio::time::interval(std::time::Duration::from_millis(500));
+        let mut live = daemon().await?;
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(1));
+        let mut drawn = 0;
         while !watch.is_finished() {
             ticker.tick().await;
             let elapsed = (now_ms() - started).min(ms);
-            eprint!(
-                "\r{} {} / {}  ",
+            let mut lines = vec![format!(
+                "{} {} / {}",
                 muted("sampling"),
                 fmt::duration_s(elapsed / 1_000),
                 fmt::duration_s(ms / 1_000)
-            );
+            )];
+            let so_far: Result<CompareReport, _> = live
+                .call(
+                    m::COMPARE_REPORT,
+                    CompareQuery {
+                        ports: ports.clone(),
+                        since: started,
+                        until: None,
+                    },
+                )
+                .await;
+            if let Some(r) = so_far
+                .ok()
+                .filter(|r| r.rows.iter().any(|row| row.samples > 0))
+            {
+                let r = &r;
+                lines.extend(compare_table(r));
+            }
+            let mut frame = "\x1b[1A\x1b[2K".repeat(drawn);
+            for l in &lines {
+                frame.push_str(l);
+                frame.push('\n');
+            }
+            eprint!("{frame}");
+            drawn = lines.len();
         }
-        eprint!("\r\x1b[2K");
+        eprint!("{}", "\x1b[1A\x1b[2K".repeat(drawn));
     }
     let report = watch.await??;
 
     if json {
         return print_json(&report);
     }
-    let head = |r: &portkiller_proto::CompareRow| {
-        format!(
-            ":{} {}",
-            r.port,
-            r.service.clone().unwrap_or_else(|| "—".into())
-        )
-    };
-    type Cell = Box<dyn Fn(&portkiller_proto::CompareRow) -> String>;
-    let lines: Vec<(&str, Cell)> = vec![
+    if markdown {
+        let lines = compare_lines();
+        println!(
+            "| | {} |",
+            report
+                .rows
+                .iter()
+                .map(compare_head)
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
+        println!("|---|{}", "---|".repeat(report.rows.len()));
+        for (label, f) in &lines {
+            println!(
+                "| {label} | {} |",
+                report.rows.iter().map(f).collect::<Vec<_>>().join(" | ")
+            );
+        }
+        println!(
+            "\n_{} of passive sampling with PortKiller_",
+            fmt::duration_s((report.until - report.since) / 1_000)
+        );
+        return Ok(());
+    }
+    for line in compare_table(&report) {
+        println!("{line}");
+    }
+    println!(
+        "{}",
+        muted("Share it: pk compare … --markdown, or open Compare in the app for a card.")
+    );
+    Ok(())
+}
+
+fn compare_head(r: &portkiller_proto::CompareRow) -> String {
+    format!(
+        ":{} {}",
+        r.port,
+        r.service.clone().unwrap_or_else(|| "—".into())
+    )
+}
+
+type Cell = Box<dyn Fn(&portkiller_proto::CompareRow) -> String>;
+
+fn compare_lines() -> Vec<(&'static str, Cell)> {
+    vec![
         (
             "runtime",
             Box::new(|r| {
@@ -784,47 +849,30 @@ async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) ->
         ),
         ("restarts", Box::new(|r| r.restarts.to_string())),
         ("samples", Box::new(|r| r.samples.to_string())),
-    ];
-    if markdown {
-        println!(
-            "| | {} |",
-            report.rows.iter().map(head).collect::<Vec<_>>().join(" | ")
-        );
-        println!("|---|{}", "---|".repeat(report.rows.len()));
-        for (label, f) in &lines {
-            println!(
-                "| {label} | {} |",
-                report.rows.iter().map(f).collect::<Vec<_>>().join(" | ")
-            );
-        }
-        println!(
-            "\n_{} of passive sampling with PortKiller_",
-            fmt::duration_s((report.until - report.since) / 1_000)
-        );
-        return Ok(());
-    }
+    ]
+}
+
+/// The side-by-side table, one string per line
+fn compare_table(report: &CompareReport) -> Vec<String> {
     let widths: Vec<usize> = report
         .rows
         .iter()
-        .map(|r| head(r).chars().count().max(10))
+        .map(|r| compare_head(r).chars().count().max(10))
         .collect();
-    print!("{:<12}", "");
+    let mut out = Vec::new();
+    let mut head = format!("{:<12}", "");
     for (r, w) in report.rows.iter().zip(&widths) {
-        print!("  {}", bold(&format!("{:<w$}", head(r))));
+        head.push_str(&format!("  {}", bold(&format!("{:<w$}", compare_head(r)))));
     }
-    println!();
-    for (label, f) in &lines {
-        print!("{}", muted(&format!("{label:<12}")));
+    out.push(head);
+    for (label, f) in &compare_lines() {
+        let mut line = muted(&format!("{label:<12}"));
         for (r, w) in report.rows.iter().zip(&widths) {
-            print!("  {:<w$}", f(r));
+            line.push_str(&format!("  {:<w$}", f(r)));
         }
-        println!();
+        out.push(line);
     }
-    println!(
-        "{}",
-        muted("Share it: pk compare … --markdown, or open Compare in the app for a card.")
-    );
-    Ok(())
+    out
 }
 
 // ---- routes ---------------------------------------------------------------

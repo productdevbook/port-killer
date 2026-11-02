@@ -46,7 +46,7 @@ Designs for everything below are on the v4 Design canvas.
 - [x] `pk … | head` panicked on the closed pipe; SIGPIPE is back to default
 - [x] Shell completions via `clap_complete`: `pk completions zsh|bash|fish|powershell|elvish`
 - [ ] Ship the completion files in the Homebrew formula / release archives
-- [ ] `pk compare` live table while sampling (today: progress line, table at the end)
+- [x] `pk compare` redraws the table every second while sampling (stderr, erased at the end; stdout only gets the final table)
 - [ ] Install paths: Homebrew formula, `cargo install`, release binaries
 
 ## Shells
