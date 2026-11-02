@@ -32,7 +32,8 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
 - [ ] Machines: SSH remotes, agentless (run `pk ls --json` over ssh) and with `pkd` installed (forward the socket)
 - [ ] Per-port traffic bytes (see above), feeding the detail page and compare
-- [ ] Clash events from `pk free` (currently logged as a normal kill)
+- [x] Clash events from `pk free`: `KillParams.clash_for` logs `:3000 was taken; freed it for `pnpm dev`` next to the kill (nothing when the port was already free)
+- [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)
 - [x] `closed` raced ahead of `killed` for ports PortKiller itself stopped; such `closed` events are now dropped
 - [ ] Inspectr provider and community provider plugins (ngrok)
 - [ ] Persist routes across daemon restarts (named tunnels, auto-start forwards)

@@ -67,6 +67,10 @@ pub struct KillParams {
     /// Shown in the activity log, e.g. "cli" or "menu bar"
     #[serde(default)]
     pub client: Option<String>,
+    /// The port is being freed for this command (`pk free 3000 -- pnpm dev`):
+    /// log a clash when something was in the way
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clash_for: Option<String>,
 }
 
 fn yes() -> bool {

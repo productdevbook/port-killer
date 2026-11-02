@@ -2,10 +2,10 @@
 
 use crate::daemon::Daemon;
 use crate::{compare, config, kill, scanloop};
-use portkiller_core::{Actor, Inventory, ProcessType, now_ms};
+use portkiller_core::{Actor, Event, EventKind, Inventory, ProcessType, now_ms};
 use portkiller_proto::{
     CompareQuery, CompareWatch, Config, EventsQuery, HistoryQuery, KillParams, ListPorts,
-    PROTOCOL_VERSION, PortRow, RouteId, RouteSpec, RpcError, Rule, Status, methods as m,
+    PROTOCOL_VERSION, PortRow, RouteId, RouteSpec, RpcError, Rule, Status, Target, methods as m,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -37,7 +37,20 @@ pub async fn dispatch(
         m::KILL => {
             let p: KillParams = parse(params)?;
             let actor = Actor::User(p.client.clone().unwrap_or_else(|| "client".into()));
-            reply(kill::stop(daemon, &p.target, p.mode, p.tree, actor).await?)
+            let outcome = kill::stop(daemon, &p.target, p.mode, p.tree, actor.clone()).await?;
+            if let (Some(wanted), Target::Port(port)) = (&p.clash_for, &p.target) {
+                let freed = outcome.stopped.len() + outcome.containers.len();
+                if freed > 0 {
+                    let mut e = Event::new(
+                        EventKind::Clash,
+                        format!(":{port} was taken; freed it for `{wanted}`"),
+                        actor,
+                    );
+                    e.port = Some(*port);
+                    daemon.record(e);
+                }
+            }
+            reply(outcome)
         }
         m::EVENTS_LIST => {
             let q: EventsQuery = parse_or_default(params)?;

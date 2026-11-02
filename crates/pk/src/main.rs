@@ -489,6 +489,16 @@ async fn kill(
     tree: bool,
     client: &str,
 ) -> Result<KillOutcome> {
+    kill_for(target, mode, tree, client, None).await
+}
+
+async fn kill_for(
+    target: portkiller_proto::Target,
+    mode: KillMode,
+    tree: bool,
+    client: &str,
+    clash_for: Option<String>,
+) -> Result<KillOutcome> {
     match try_daemon().await? {
         Some(mut c) => {
             let params = KillParams {
@@ -496,6 +506,7 @@ async fn kill(
                 mode,
                 tree,
                 client: Some(client.into()),
+                clash_for,
             };
             Ok(c.call(m::KILL, params).await?)
         }
@@ -527,11 +538,17 @@ fn report_kill(what: &str, outcome: &KillOutcome, json: bool) -> Result<()> {
 }
 
 async fn free(port: u16, command: Vec<String>) -> Result<()> {
-    match kill(
+    let wanted = if command.is_empty() {
+        "pk free".to_string()
+    } else {
+        command.join(" ")
+    };
+    match kill_for(
         portkiller_proto::Target::Port(port),
         KillMode::Graceful,
         true,
         "pk free",
+        Some(wanted),
     )
     .await
     {
