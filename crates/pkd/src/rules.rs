@@ -20,6 +20,7 @@ struct Context {
     port: Option<u16>,
     pid: Option<u32>,
     process: Option<String>,
+    service: Option<String>,
     project: Option<String>,
     runtime: Option<Runtime>,
     started_at: Option<u64>,
@@ -110,6 +111,7 @@ fn service_context(inventory: &portkiller_core::Inventory, s: &Service) -> Conte
         port: s.ports.first().copied(),
         pid: s.pid,
         process: Some(s.name.clone()),
+        service: Some(s.name.clone()),
         project: s
             .project_id
             .as_deref()
@@ -130,10 +132,13 @@ async fn matches(daemon: &Daemon, rule: &Rule, ctx: &Context) -> bool {
     for c in &rule.conditions {
         let ok = match c {
             Condition::Port { from, to } => ctx.port.is_some_and(|p| (*from..=*to).contains(&p)),
-            Condition::Process { contains } => ctx
-                .process
-                .as_deref()
-                .is_some_and(|n| n.to_lowercase().contains(&contains.to_lowercase())),
+            Condition::Process { contains } => {
+                let needle = contains.to_lowercase();
+                [&ctx.process, &ctx.service]
+                    .into_iter()
+                    .flatten()
+                    .any(|n| n.to_lowercase().contains(&needle))
+            }
             Condition::Project { name } => ctx.project.as_deref() == Some(name.as_str()),
             Condition::Runtime { runtime } => ctx.runtime == Some(*runtime),
             Condition::UptimeOver { minutes } => ctx.started_at.is_some_and(|start| {

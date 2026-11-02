@@ -11,7 +11,7 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Linux: clippy, all tests and the daemon/CLI smoke test pass on Ubuntu 26.04 ARM64 (UTM VM). Root-owned sockets show `pid: None` as expected
 - [ ] Routes against the real tools: `cloudflared` quick and named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
 - [x] Automations end to end (Linux VM): `opened` + port range → `exec` (PK_PORT/PK_PID/PK_EVENT) and webhook; `every 1` + `idle_for 1` stopped only the idle port after ~2 min, the busy one stayed; a failing `exec` is logged as `failed: … exit status: 3`
-- [ ] Automations: the `process` condition sees the raw process name on `opened`/`closed` (`python3`) but the service name on `every` (`http.server`); match both
+- [x] Automations: the `process` condition saw the raw process name on `opened`/`closed` (`python3`) but the service name on `every` (`http.server`); it now matches either
 
 ## Known issues
 
