@@ -149,6 +149,45 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Event> {
     events
 }
 
+/// Lowest port of the OS ephemeral ranges (Linux 32768+, IANA/macOS/Windows
+/// 49152+): tools like bun open throwaway listeners here
+pub const EPHEMERAL_FROM: u16 = 32_768;
+
+/// Holds `opened` events for ephemeral ports until the listener survives one
+/// more scan, so throwaway sockets never reach the activity log
+#[derive(Debug, Default)]
+pub struct Debouncer {
+    pending: Vec<Event>,
+}
+
+impl Debouncer {
+    pub fn filter(&mut self, events: Vec<Event>, next: &Snapshot) -> Vec<Event> {
+        let alive = keys(next);
+        let listening = |e: &Event| {
+            e.port
+                .is_some_and(|port| alive.keys().any(|(p, _, pid)| *p == port && *pid == e.pid))
+        };
+        let mut out = Vec::new();
+        let mut dropped = Vec::new();
+        for e in self.pending.drain(..) {
+            if listening(&e) {
+                out.push(e);
+            } else {
+                dropped.push((e.port, e.pid));
+            }
+        }
+        for e in events {
+            let ephemeral = e.port.is_some_and(|p| p >= EPHEMERAL_FROM);
+            match e.kind {
+                EventKind::Opened if ephemeral => self.pending.push(e),
+                EventKind::Closed if dropped.contains(&(e.port, e.pid)) => {}
+                _ => out.push(e),
+            }
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +234,32 @@ mod tests {
             ..Default::default()
         };
         assert!(diff(&snap, &snap).is_empty());
+    }
+
+    #[test]
+    fn debouncer_hides_throwaway_ephemeral_listeners() {
+        let snap = |ls: Vec<Listener>| Snapshot {
+            listeners: ls,
+            ..Default::default()
+        };
+        let empty = snap(vec![]);
+        let one = snap(vec![l(3000, 999_991, false), l(51_000, 999_992, false)]);
+        let mut d = Debouncer::default();
+
+        // Scan 1: both open; the dev port is reported, the high one waits
+        let out = d.filter(diff(&empty, &one), &one);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].port, Some(3000));
+
+        // Scan 2: the high port is gone; neither its open nor its close shows
+        let two = snap(vec![l(3000, 999_991, false)]);
+        assert!(d.filter(diff(&one, &two), &two).is_empty());
+
+        // A high port that stays is reported one scan late
+        let three = snap(vec![l(3000, 999_991, false), l(52_000, 999_993, false)]);
+        assert!(d.filter(diff(&two, &three), &three).is_empty());
+        let out = d.filter(diff(&three, &three), &three);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].port, Some(52_000));
     }
 }

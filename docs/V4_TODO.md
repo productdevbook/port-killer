@@ -17,7 +17,7 @@ Designs for everything below are on the v4 Design canvas.
 
 ## Known issues
 
-- [ ] Event noise: processes that open and close random high ports (seen with bun) flood the activity log. Debounce, or ignore ephemeral-range ports that live shorter than one scan
+- [x] Event noise: throwaway listeners on ephemeral ports (32768+, seen with bun) flooded the activity log. `opened` for those ports now waits one scan; if the listener is gone by then neither event is logged. Linux VM: 4 open/close pairs in 50 s before, 0 after; a long-lived :51000 still shows
 - [ ] `connections` is a point-in-time count; short-lived HTTP connections are missed. Needs per-port traffic (nettop on macOS, eBPF on Linux, ETW on Windows)
 - [x] `pk` printed clock times in UTC on Windows (`date +%z` fallback); now uses the system time zone via `jiff`, DST-correct
 - [ ] Sockets of other users and root show `pid: None` — needs the privileged helper

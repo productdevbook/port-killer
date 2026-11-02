@@ -71,6 +71,7 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
             &inventory,
         )
     };
+    let changes = daemon.debounce.lock().unwrap().filter(changes, &snapshot);
     let changes = drop_own_kills(daemon, changes);
     let changes = drop_helper_ports(daemon, changes);
     let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();

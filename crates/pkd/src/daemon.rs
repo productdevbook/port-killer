@@ -46,6 +46,8 @@ pub struct Daemon {
     /// they serve, when they exited or `u64::MAX` while running). Their own
     /// side ports (metrics) are plumbing, not activity.
     pub helpers: Mutex<HashMap<u32, (u16, u64)>>,
+    /// Holds back `opened` events for throwaway ephemeral ports
+    pub debounce: Mutex<portkiller_core::Debouncer>,
 
     pub interval_ms: AtomicU64,
     pub clients: AtomicUsize,
@@ -77,6 +79,7 @@ impl Daemon {
             watched: Mutex::new(HashMap::new()),
             killing: Mutex::new(HashMap::new()),
             helpers: Mutex::new(HashMap::new()),
+            debounce: Mutex::default(),
             interval_ms: AtomicU64::new(interval),
             clients: AtomicUsize::new(0),
             shutdown: Notify::new(),

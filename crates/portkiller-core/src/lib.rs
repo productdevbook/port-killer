@@ -18,7 +18,7 @@ pub mod models;
 pub mod project;
 pub mod scan;
 
-pub use events::{Actor, Event, EventKind};
+pub use events::{Actor, Debouncer, Event, EventKind};
 pub use inventory::Inventory;
 pub use kill::{KillError, KillMode, KillOptions};
 pub use models::{
