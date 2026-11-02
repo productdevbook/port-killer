@@ -48,7 +48,7 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Shell completions via `clap_complete`: `pk completions zsh|bash|fish|powershell|elvish`
 - [ ] Ship the completion files in the Homebrew formula / release archives
 - [x] `pk compare` redraws the table every second while sampling (stderr, erased at the end; stdout only gets the final table)
-- [ ] Install paths: Homebrew formula, `cargo install`, release binaries
+- [ ] Install paths: Homebrew formula, `cargo install` (release binaries: see Release)
 
 ## Shells
 
@@ -62,6 +62,8 @@ Designs for everything below are on the v4 Design canvas.
 
 ## Release
 
-- [ ] Ship `pkd` and `pk` inside each app bundle and as standalone binaries in `release.yml`
+- [x] Standalone `pk` + `pkd` binaries: `release-cli.yml` on `pk-v*` tags builds macOS (arm64, x86_64), Linux gnu (x86_64, arm64), Windows (x86_64, arm64) on native runners, plus completions and SHA256SUMS, into a prerelease. Not run on GitHub yet; packaging and the x86_64 macOS cross build checked locally
+- [ ] Ship `pkd` and `pk` inside each app bundle (`release.yml`)
+- [ ] Homebrew formula pointing at the `pk-v*` archives
 - [ ] Sign / notarize the daemon with the macOS app
 - [ ] v4 README, website, changelog

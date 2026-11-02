@@ -1,0 +1,118 @@
+name: Release (pk + pkd)
+
+# Standalone daemon and CLI binaries. Separate from release.yml so v3 app
+# releases (tags v*) are untouched; v4 CLI releases are tagged pk-v*.
+
+on:
+  push:
+    tags:
+      - 'pk-v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build only, do not publish'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin,      os: macos-latest }
+          - { target: x86_64-apple-darwin,       os: macos-latest }
+          - { target: x86_64-unknown-linux-gnu,  os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: x86_64-pc-windows-msvc,    os: windows-latest }
+          - { target: aarch64-pc-windows-msvc,   os: windows-11-arm }
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust target
+        shell: bash
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }} -p pk -p pkd
+
+      - name: Package
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#pk-v}"
+          [ "$GITHUB_REF_TYPE" = tag ] || VERSION="0.0.0-${GITHUB_SHA::7}"
+          NAME="pk-$VERSION-${{ matrix.target }}"
+          OUT="target/${{ matrix.target }}/release"
+          mkdir -p "dist/$NAME"
+          cp LICENSE "dist/$NAME/"
+          if [[ "${{ matrix.target }}" == *windows* ]]; then
+            cp "$OUT/pk.exe" "$OUT/pkd.exe" "dist/$NAME/"
+            (cd dist && 7z a -bso0 "$NAME.zip" "$NAME")
+          else
+            cp "$OUT/pk" "$OUT/pkd" "dist/$NAME/"
+            tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          fi
+          rm -rf "dist/$NAME"
+
+      # Completion scripts are the same everywhere; make them once
+      - name: Shell completions
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          PK="target/${{ matrix.target }}/release/pk"
+          mkdir -p dist/completions
+          "$PK" completions bash > dist/completions/pk.bash
+          "$PK" completions zsh > dist/completions/_pk
+          "$PK" completions fish > dist/completions/pk.fish
+          "$PK" completions powershell > dist/completions/_pk.ps1
+          tar -C dist -czf dist/pk-completions.tar.gz completions
+          rm -rf dist/completions
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pk-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    if: ${{ github.ref_type == 'tag' && !inputs.dry_run }}
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --prerelease --title "pk ${TAG#pk-v}" \
+              --notes "PortKiller daemon (pkd) and CLI (pk). Unpack, put both on PATH, run \`pk daemon install\`."
+          fi
