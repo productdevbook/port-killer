@@ -51,6 +51,8 @@ jobs:
         shell: bash
         run: cargo build --release --locked --target ${{ matrix.target }} -p pk -p pkd
 
+      # Native runners only, so every target can run its own pk to write
+      # the completion scripts that go into its archive
       - name: Package
         shell: bash
         run: |
@@ -58,30 +60,21 @@ jobs:
           [ "$GITHUB_REF_TYPE" = tag ] || VERSION="0.0.0-${GITHUB_SHA::7}"
           NAME="pk-$VERSION-${{ matrix.target }}"
           OUT="target/${{ matrix.target }}/release"
-          mkdir -p "dist/$NAME"
-          cp LICENSE "dist/$NAME/"
-          if [[ "${{ matrix.target }}" == *windows* ]]; then
-            cp "$OUT/pk.exe" "$OUT/pkd.exe" "dist/$NAME/"
+          EXE=""
+          [[ "${{ matrix.target }}" == *windows* ]] && EXE=".exe"
+          mkdir -p "dist/$NAME/completions"
+          cp LICENSE "$OUT/pk$EXE" "$OUT/pkd$EXE" "dist/$NAME/"
+          PK="dist/$NAME/pk$EXE"
+          "$PK" completions bash > "dist/$NAME/completions/pk.bash"
+          "$PK" completions zsh > "dist/$NAME/completions/_pk"
+          "$PK" completions fish > "dist/$NAME/completions/pk.fish"
+          "$PK" completions powershell > "dist/$NAME/completions/_pk.ps1"
+          if [ -n "$EXE" ]; then
             (cd dist && 7z a -bso0 "$NAME.zip" "$NAME")
           else
-            cp "$OUT/pk" "$OUT/pkd" "dist/$NAME/"
             tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
           fi
           rm -rf "dist/$NAME"
-
-      # Completion scripts are the same everywhere; make them once
-      - name: Shell completions
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        shell: bash
-        run: |
-          PK="target/${{ matrix.target }}/release/pk"
-          mkdir -p dist/completions
-          "$PK" completions bash > dist/completions/pk.bash
-          "$PK" completions zsh > dist/completions/_pk
-          "$PK" completions fish > dist/completions/pk.fish
-          "$PK" completions powershell > dist/completions/_pk.ps1
-          tar -C dist -czf dist/pk-completions.tar.gz completions
-          rm -rf dist/completions
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -104,6 +97,12 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS
 
+      - name: Checkout (formula template)
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: packaging
+
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,5 +113,24 @@ jobs:
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
               --prerelease --title "pk ${TAG#pk-v}" \
-              --notes "PortKiller daemon (pkd) and CLI (pk). Unpack, put both on PATH, run \`pk daemon install\`."
+              --notes "PortKiller daemon (pkd) and CLI (pk). \`brew install productdevbook/tap/pk\`, or unpack, put both on PATH and run \`pk daemon install\`."
           fi
+
+      - name: Update Homebrew tap
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#pk-v}"
+          KEY_FILE="$RUNNER_TEMP/homebrew_tap_key"
+          printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          export GIT_SSH_COMMAND="ssh -i $KEY_FILE -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone git@github.com:productdevbook/homebrew-tap.git "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Formula"
+          bash src/packaging/homebrew/formula.sh "$VERSION" dist/SHA256SUMS > "$RUNNER_TEMP/tap/Formula/pk.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/pk.rb
+          git commit -m "pk ${VERSION}" || { echo "Formula already up to date"; exit 0; }
+          git push

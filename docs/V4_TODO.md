@@ -47,9 +47,9 @@ Designs for everything below are on the v4 Design canvas.
 - [x] `pk daemon install / uninstall` (login item)
 - [x] `pk … | head` panicked on the closed pipe; SIGPIPE is back to default
 - [x] Shell completions via `clap_complete`: `pk completions zsh|bash|fish|powershell|elvish`
-- [ ] Ship the completion files in the Homebrew formula / release archives
+- [x] Ship the completion files in the Homebrew formula / release archives: each archive has `completions/` written by its own `pk`; the formula installs bash/zsh/fish
 - [x] `pk compare` redraws the table every second while sampling (stderr, erased at the end; stdout only gets the final table)
-- [ ] Install paths: Homebrew formula, `cargo install` (release binaries: see Release)
+- [x] Install paths: `brew install productdevbook/tap/pk`; `cargo install --locked --git https://github.com/productdevbook/port-killer pk pkd` (checked with `--path`); release archives
 
 ## Shells
 
@@ -65,6 +65,6 @@ Designs for everything below are on the v4 Design canvas.
 
 - [x] Standalone `pk` + `pkd` binaries: `release-cli.yml` on `pk-v*` tags builds macOS (arm64, x86_64), Linux gnu (x86_64, arm64), Windows (x86_64, arm64) on native runners, plus completions and SHA256SUMS, into a prerelease. Not run on GitHub yet; packaging and the x86_64 macOS cross build checked locally
 - [ ] Ship `pkd` and `pk` inside each app bundle (`release.yml`)
-- [ ] Homebrew formula pointing at the `pk-v*` archives
+- [x] Homebrew formula pointing at the `pk-v*` archives: `packaging/homebrew/formula.sh` renders `Formula/pk.rb` from SHA256SUMS (macOS/Linux, arm/intel, `brew services` block); `release-cli.yml` pushes it to `productdevbook/homebrew-tap` with the existing deploy key. Installed, `brew test` and `brew audit` clean from a local tap; not run on GitHub yet
 - [ ] Sign / notarize the daemon with the macOS app
 - [ ] v4 README, website, changelog
