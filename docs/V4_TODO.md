@@ -43,7 +43,8 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] `pk ui` (TUI)
 - [x] `pk daemon install / uninstall` (login item)
 - [x] `pk … | head` panicked on the closed pipe; SIGPIPE is back to default
-- [ ] Shell completions (zsh, bash, fish) via `clap_complete`
+- [x] Shell completions via `clap_complete`: `pk completions zsh|bash|fish|powershell|elvish`
+- [ ] Ship the completion files in the Homebrew formula / release archives
 - [ ] `pk compare` live table while sampling (today: progress line, table at the end)
 - [ ] Install paths: Homebrew formula, `cargo install`, release binaries
 

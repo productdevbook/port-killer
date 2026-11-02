@@ -124,6 +124,8 @@ enum Command {
     Unexpose { id: String },
     /// Automations
     Rules,
+    /// Print a shell completion script: `pk completions zsh > _pk`
+    Completions { shell: clap_complete::Shell },
     /// Manage the daemon
     Daemon {
         #[command(subcommand)]
@@ -256,6 +258,11 @@ async fn run(cli: Cli) -> Result<()> {
                 return print_json(&route);
             }
             print_routes(&[route]);
+            Ok(())
+        }
+        Command::Completions { shell } => {
+            use clap::CommandFactory;
+            clap_complete::generate(shell, &mut Cli::command(), "pk", &mut std::io::stdout());
             Ok(())
         }
         Command::Rules => {
