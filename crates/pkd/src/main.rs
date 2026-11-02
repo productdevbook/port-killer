@@ -143,6 +143,8 @@ async fn run(args: Args) -> Result<()> {
         tracing::warn!(error = %e, "initial scan failed");
     }
 
+    daemon.routes.restore().await;
+
     let scan = tokio::spawn(scanloop::run(daemon.clone()));
     let rules = tokio::spawn(rules::run(daemon.clone()));
     let serve = tokio::spawn(server::serve(daemon.clone(), listener));
@@ -152,7 +154,7 @@ async fn run(args: Args) -> Result<()> {
         _ = daemon.shutdown.notified() => tracing::info!("shutdown requested"),
     }
     daemon.shutdown.notify_waiters();
-    daemon.routes.stop_all("pkd stopped").await;
+    daemon.routes.shutdown().await;
     let _ = tokio::join!(scan, rules, serve);
     if let Endpoint::Path(path) = &endpoint {
         let _ = std::fs::remove_file(path);

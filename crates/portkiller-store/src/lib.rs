@@ -1,11 +1,12 @@
-//! Persistent state for `pkd`: the activity log and per-port resource samples
+//! Persistent state for `pkd`: the activity log, per-port resource samples
+//! and the routes to bring back after a restart
 //!
 //! One SQLite file in the state directory. Samples are written every scan for
 //! every listening port, so the detail page and `compare` are queries over
 //! data that is already there, not something that has to be started first.
 
 use portkiller_core::{Actor, Event, EventKind};
-use portkiller_proto::{EventsQuery, Sample};
+use portkiller_proto::{EventsQuery, RouteSpec, Sample};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use std::path::Path;
 
@@ -35,7 +36,26 @@ const SCHEMA: &[&str] = &[
         conns INTEGER NOT NULL
     );
     CREATE INDEX samples_port_at ON samples(port, at);",
+    // v2
+    "CREATE TABLE routes (
+        id         TEXT    PRIMARY KEY,
+        spec       TEXT    NOT NULL,
+        started_at INTEGER NOT NULL,
+        expires_at INTEGER,
+        pid        INTEGER
+    );",
 ];
+
+/// A route that was running when `pkd` last went away
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedRoute {
+    pub id: String,
+    pub spec: RouteSpec,
+    pub started_at: u64,
+    pub expires_at: Option<u64>,
+    /// The provider process at the time, possibly orphaned
+    pub pid: Option<u32>,
+}
 
 pub struct Store {
     conn: Connection,
@@ -130,6 +150,65 @@ impl Store {
             })
         })?;
         rows.collect()
+    }
+
+    // ---- routes -----------------------------------------------------------
+
+    pub fn save_route(&self, route: &SavedRoute) -> Result<(), Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO routes (id, spec, started_at, expires_at, pid)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                route.id,
+                serde_json::to_string(&route.spec).unwrap_or_default(),
+                route.started_at as i64,
+                route.expires_at.map(|t| t as i64),
+                route.pid,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_route_pid(&self, id: &str, pid: Option<u32>) -> Result<(), Error> {
+        self.conn
+            .execute("UPDATE routes SET pid = ?2 WHERE id = ?1", params![id, pid])?;
+        Ok(())
+    }
+
+    pub fn delete_route(&self, id: &str) -> Result<(), Error> {
+        self.conn
+            .execute("DELETE FROM routes WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Oldest first; rows whose spec no longer parses are skipped
+    pub fn saved_routes(&self) -> Result<Vec<SavedRoute>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, spec, started_at, expires_at, pid FROM routes ORDER BY started_at",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)? as u64,
+                r.get::<_, Option<i64>>(3)?.map(|t| t as u64),
+                r.get::<_, Option<u32>>(4)?,
+            ))
+        })?;
+        let mut routes = Vec::new();
+        for row in rows {
+            let (id, spec, started_at, expires_at, pid) = row?;
+            if let Ok(spec) = serde_json::from_str(&spec) {
+                routes.push(SavedRoute {
+                    id,
+                    spec,
+                    started_at,
+                    expires_at,
+                    pid,
+                });
+            }
+        }
+        Ok(routes)
     }
 
     // ---- samples ----------------------------------------------------------
@@ -290,6 +369,34 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(store.events(&q).unwrap(), vec![c]);
+    }
+
+    #[test]
+    fn routes_round_trip() {
+        use portkiller_proto::RouteKind;
+        let store = Store::in_memory().unwrap();
+        let mut route = SavedRoute {
+            id: "route-2".into(),
+            spec: RouteSpec {
+                kind: RouteKind::Kubectl {
+                    context: None,
+                    namespace: "pay".into(),
+                    resource: "svc/payments".into(),
+                    remote_port: 443,
+                },
+                local_port: 3000,
+                expires_in_ms: None,
+            },
+            started_at: 1_000,
+            expires_at: Some(9_000),
+            pid: None,
+        };
+        store.save_route(&route).unwrap();
+        store.set_route_pid("route-2", Some(77)).unwrap();
+        route.pid = Some(77);
+        assert_eq!(store.saved_routes().unwrap(), vec![route]);
+        store.delete_route("route-2").unwrap();
+        assert!(store.saved_routes().unwrap().is_empty());
     }
 
     #[test]

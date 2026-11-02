@@ -38,7 +38,7 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)
 - [x] `closed` raced ahead of `killed` for ports PortKiller itself stopped; such `closed` events are now dropped
 - [ ] Inspectr provider and community provider plugins (ngrok)
-- [ ] Persist routes across daemon restarts (named tunnels, auto-start forwards)
+- [x] Persist routes across daemon restarts: running routes live in the store's `routes` table and come back on start (remaining expiry kept); a crash's orphaned cloudflared/kubectl is stopped first by saved PID + executable name; explicit stop, failure or expiry forgets them. Tested on Linux and Windows (graceful stop, `kill -9`, expiry, unexpose)
 - [ ] UniFFI bindings of `portkiller-core` / `portkiller-proto` types for the native shells
 
 ## CLI

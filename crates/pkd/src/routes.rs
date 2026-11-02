@@ -4,13 +4,18 @@
 //! daemon owns the child process, watches its output for the moment it is
 //! live, restarts inbound forwards when they drop, and stops anything with an
 //! expiry when the time is up.
+//!
+//! Running routes are saved in the store and started again when `pkd` comes
+//! back, so a named tunnel or a forward outlives a reboot or a crash. Only an
+//! explicit stop, a failure or the expiry forgets one.
 
 use crate::daemon::Daemon;
 use portkiller_core::{Actor, Event, EventKind, now_ms};
 use portkiller_proto::{Route, RouteKind, RouteSpec, RouteState, RpcError, methods::notify};
+use portkiller_store::SavedRoute;
 use std::collections::HashMap;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, Weak};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -28,6 +33,8 @@ pub struct RouteManager {
     daemon: Weak<Daemon>,
     routes: Mutex<HashMap<String, Entry>>,
     next_id: AtomicU64,
+    /// Routes stopped by a daemon shutdown stay saved for the next start
+    shutting_down: AtomicBool,
 }
 
 impl RouteManager {
@@ -36,6 +43,7 @@ impl RouteManager {
             daemon,
             routes: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
+            shutting_down: AtomicBool::new(false),
         }
     }
 
@@ -61,13 +69,75 @@ impl RouteManager {
         }
         let id = format!("route-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
         let now = now_ms();
+        let expires_at = spec.expires_in_ms.map(|ms| now + ms);
+        let route = self.launch(id, spec, now, expires_at);
+        self.save(&route);
+        Ok(route)
+    }
+
+    /// Bring back the routes that were running when `pkd` last went away.
+    /// Call once at startup, after the first scan.
+    pub async fn restore(&self) {
+        let Some(daemon) = self.daemon.upgrade() else {
+            return;
+        };
+        let saved = match daemon.store.lock().unwrap().saved_routes() {
+            Ok(saved) => saved,
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot read saved routes");
+                return;
+            }
+        };
+        let now = now_ms();
+        for r in saved {
+            let n =
+                r.id.strip_prefix("route-")
+                    .and_then(|n| n.parse::<u64>().ok());
+            if let Some(n) = n {
+                self.next_id.fetch_max(n + 1, Ordering::Relaxed);
+            }
+            if let Some(pid) = r.pid {
+                reap_orphan(&daemon, pid, &r.spec).await;
+            }
+            if r.expires_at.is_some_and(|t| t <= now) {
+                forget(&daemon, &r.id);
+                continue;
+            }
+            let port = r.spec.local_port;
+            let via = via(&r.spec.kind);
+            tracing::info!(id = %r.id, port, via, "restoring route");
+            let mut e = Event::new(
+                EventKind::Route,
+                format!(":{port} {via} restored after restart"),
+                Actor::System,
+            );
+            e.port = Some(port);
+            daemon.record(e);
+
+            let tool = r.spec.kind.tool();
+            if which(tool).is_none() {
+                self.launch_failed(r, format!("`{tool}` is not installed or not on PATH"));
+                continue;
+            }
+            self.launch(r.id, r.spec, r.started_at, r.expires_at);
+        }
+    }
+
+    /// Register a route and start its supervisor
+    fn launch(
+        &self,
+        id: String,
+        spec: RouteSpec,
+        started_at: u64,
+        expires_at: Option<u64>,
+    ) -> Route {
         let route = Route {
             id: id.clone(),
             direction: spec.kind.direction(),
             state: RouteState::Starting,
             address: None,
-            started_at: now,
-            expires_at: spec.expires_in_ms.map(|ms| now + ms),
+            started_at,
+            expires_at,
             pid: None,
             spec: spec.clone(),
         };
@@ -98,17 +168,55 @@ impl RouteManager {
             }
         }
 
-        if let Some(ms) = spec.expires_in_ms {
+        if let Some(at) = expires_at {
             let weak = self.daemon.clone();
             let id = id.clone();
+            let left = at.saturating_sub(now_ms());
             tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(ms)).await;
+                tokio::time::sleep(Duration::from_millis(left)).await;
                 if let Some(d) = weak.upgrade() {
                     let _ = d.routes.stop(&id, "expired").await;
                 }
             });
         }
-        Ok(route)
+        route
+    }
+
+    fn launch_failed(&self, saved: SavedRoute, error: String) {
+        let id = saved.id.clone();
+        self.routes.lock().unwrap().insert(
+            id.clone(),
+            Entry {
+                route: Route {
+                    id: saved.id,
+                    direction: saved.spec.kind.direction(),
+                    state: RouteState::Starting,
+                    address: None,
+                    started_at: saved.started_at,
+                    expires_at: saved.expires_at,
+                    pid: None,
+                    spec: saved.spec,
+                },
+                stop: None,
+            },
+        );
+        self.update(&id, |r| r.state = RouteState::Failed { error });
+    }
+
+    fn save(&self, route: &Route) {
+        let Some(daemon) = self.daemon.upgrade() else {
+            return;
+        };
+        let saved = SavedRoute {
+            id: route.id.clone(),
+            spec: route.spec.clone(),
+            started_at: route.started_at,
+            expires_at: route.expires_at,
+            pid: route.pid,
+        };
+        if let Err(e) = daemon.store.lock().unwrap().save_route(&saved) {
+            tracing::warn!(error = %e, "failed to save route");
+        }
     }
 
     pub async fn stop(&self, id: &str, reason: &str) -> Result<Route, RpcError> {
@@ -151,6 +259,13 @@ impl RouteManager {
         ids.len()
     }
 
+    /// Stop every route for a daemon shutdown; they stay saved and come back
+    /// with the next start
+    pub async fn shutdown(&self) {
+        self.shutting_down.store(true, Ordering::Relaxed);
+        self.stop_all("pkd stopped").await;
+    }
+
     pub async fn stop_all(&self, reason: &str) {
         let ids: Vec<String> = self
             .list()
@@ -169,19 +284,30 @@ impl RouteManager {
 
     /// Apply a change, then tell subscribers and the activity log
     fn update(&self, id: &str, f: impl FnOnce(&mut Route)) {
-        let (route, changed_state) = {
+        let (route, changed_state, changed_pid) = {
             let mut routes = self.routes.lock().unwrap();
             let Some(entry) = routes.get_mut(id) else {
                 return;
             };
             let before = std::mem::discriminant(&entry.route.state);
+            let pid = entry.route.pid;
             f(&mut entry.route);
             let after = std::mem::discriminant(&entry.route.state);
-            (entry.route.clone(), before != after)
+            (entry.route.clone(), before != after, pid != entry.route.pid)
         };
         let Some(daemon) = self.daemon.upgrade() else {
             return;
         };
+        if !is_active(&route.state) {
+            if !self.shutting_down.load(Ordering::Relaxed) {
+                forget(&daemon, id);
+            }
+        } else if changed_pid {
+            // Remembered so a crash's orphan can be stopped on the next start
+            if let Err(e) = daemon.store.lock().unwrap().set_route_pid(id, route.pid) {
+                tracing::warn!(error = %e, "failed to save route pid");
+            }
+        }
         daemon.publish(notify::ROUTE, &route);
         if changed_state {
             let mut e = Event::new(EventKind::Route, describe(&route), Actor::System);
@@ -189,6 +315,39 @@ impl RouteManager {
             daemon.record(e);
         }
     }
+}
+
+fn forget(daemon: &Daemon, id: &str) {
+    if let Err(e) = daemon.store.lock().unwrap().delete_route(id) {
+        tracing::warn!(error = %e, "failed to forget route");
+    }
+}
+
+/// A provider left behind by a daemon that crashed still holds the port the
+/// restored route needs (kubectl) or keeps serving a stale tunnel. Stop it,
+/// but only if that PID still runs the provider's executable.
+async fn reap_orphan(daemon: &Daemon, pid: u32, spec: &RouteSpec) {
+    let tool = spec.kind.tool();
+    let ours = daemon
+        .snapshot
+        .read()
+        .await
+        .process(pid)
+        .is_some_and(|p| p.name.trim_end_matches(".exe").eq_ignore_ascii_case(tool));
+    if !ours {
+        return;
+    }
+    tracing::info!(pid, tool, "stopping orphaned route process");
+    // Its ports closing is plumbing, not activity
+    daemon
+        .helpers
+        .lock()
+        .unwrap()
+        .insert(pid, (spec.local_port, now_ms()));
+    let _ = tokio::task::spawn_blocking(move || {
+        portkiller_core::kill::kill(pid, portkiller_core::KillOptions::default())
+    })
+    .await;
 }
 
 fn is_active(state: &RouteState) -> bool {
