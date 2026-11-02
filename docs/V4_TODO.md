@@ -43,7 +43,7 @@ Designs for everything below are on the v4 Design canvas.
 
 ## CLI
 
-- [ ] `pk ui` (TUI)
+- [x] `pk ui` (TUI, ratatui): tabs Services / Ports / Routes / Activity, live through `subscribe`; `/` filter, `x`/`X` stop with confirm, `e` quick tunnel, `o` open, `a` system processes; selection sticks to its row across refreshes. Tested on macOS, Linux and over `pk --host` to Windows
 - [x] `pk daemon install / uninstall` (login item)
 - [x] `pk … | head` panicked on the closed pipe; SIGPIPE is back to default
 - [x] Shell completions via `clap_complete`: `pk completions zsh|bash|fish|powershell|elvish`

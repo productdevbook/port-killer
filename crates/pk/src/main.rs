@@ -6,6 +6,7 @@
 mod fmt;
 mod local;
 mod service;
+mod ui;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -124,6 +125,8 @@ enum Command {
     },
     /// Live and recent routes
     Routes,
+    /// Full-screen live view: services, ports, routes, activity
+    Ui,
     /// Stop a route
     Unexpose { id: String },
     /// Ports on the machines listed under [[machines]] in config.toml
@@ -278,6 +281,7 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Machines => machines(json).await,
+        Command::Ui => ui::run().await,
         Command::Rules => {
             let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
             if json {
@@ -944,26 +948,32 @@ fn print_routes(routes: &[Route]) {
     }
     let mut t = Table::new(&["id", "local", "via", "address", "state"]);
     for r in routes {
-        let via = serde_json::to_value(&r.spec.kind)
-            .ok()
-            .and_then(|v| v.get("via").and_then(|v| v.as_str().map(String::from)))
-            .unwrap_or_default();
-        let state = match &r.state {
-            RouteState::Starting => "starting".into(),
-            RouteState::Live => "live".into(),
-            RouteState::Reconnecting { attempt } => format!("reconnecting ({attempt})"),
-            RouteState::Stopped { reason } => format!("stopped: {reason}"),
-            RouteState::Failed { error } => format!("failed: {error}"),
-        };
         t.row(vec![
             r.id.clone(),
             format!(":{}", r.spec.local_port),
-            via,
+            route_via(r),
             r.address.clone().unwrap_or_else(|| "—".into()),
-            state,
+            route_state(r),
         ]);
     }
     t.print();
+}
+
+fn route_via(r: &Route) -> String {
+    serde_json::to_value(&r.spec.kind)
+        .ok()
+        .and_then(|v| v.get("via").and_then(|v| v.as_str().map(String::from)))
+        .unwrap_or_default()
+}
+
+fn route_state(r: &Route) -> String {
+    match &r.state {
+        RouteState::Starting => "starting".into(),
+        RouteState::Live => "live".into(),
+        RouteState::Reconnecting { attempt } => format!("reconnecting ({attempt})"),
+        RouteState::Stopped { reason } => format!("stopped: {reason}"),
+        RouteState::Failed { error } => format!("failed: {error}"),
+    }
 }
 
 // ---- daemon ---------------------------------------------------------------
