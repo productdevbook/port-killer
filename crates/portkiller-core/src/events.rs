@@ -1,0 +1,199 @@
+//! The activity log: what changed between two snapshots, and who did it
+
+use crate::models::Protocol;
+use crate::scan::Snapshot;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    /// A port started listening
+    Opened,
+    /// A port stopped listening
+    Closed,
+    /// Someone stopped a process through PortKiller
+    Killed,
+    /// A port was already taken when something tried to use it
+    Clash,
+    /// An automation ran
+    Rule,
+    /// A route was started, stopped or changed state
+    Route,
+}
+
+/// Who caused an event
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "name", rename_all = "snake_case")]
+pub enum Actor {
+    /// Seen by the scanner, not caused by PortKiller
+    System,
+    /// A person, through a shell or the CLI
+    User(String),
+    /// An automation, by name
+    Automation(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    /// Assigned by the store; 0 until persisted
+    #[serde(default)]
+    pub id: i64,
+    /// Unix time in milliseconds
+    pub at: u64,
+    pub kind: EventKind,
+    pub port: Option<u16>,
+    pub pid: Option<u32>,
+    pub process: Option<String>,
+    pub project_id: Option<String>,
+    pub text: String,
+    pub actor: Actor,
+}
+
+impl Event {
+    pub fn new(kind: EventKind, text: impl Into<String>, actor: Actor) -> Self {
+        Self {
+            id: 0,
+            at: crate::scan::now_ms(),
+            kind,
+            port: None,
+            pid: None,
+            process: None,
+            project_id: None,
+            text: text.into(),
+            actor,
+        }
+    }
+
+    pub fn port(mut self, port: u16) -> Self {
+        self.port = Some(port);
+        self
+    }
+
+    pub fn pid(mut self, pid: Option<u32>) -> Self {
+        self.pid = pid;
+        self
+    }
+
+    pub fn process(mut self, name: Option<String>) -> Self {
+        self.process = name;
+        self
+    }
+
+    pub fn project(mut self, project_id: Option<String>) -> Self {
+        self.project_id = project_id;
+        self
+    }
+}
+
+/// A listener identity that survives IPv4/IPv6 duplicates
+type Key = (u16, Protocol, Option<u32>);
+
+fn keys(snapshot: &Snapshot) -> BTreeMap<Key, Option<String>> {
+    snapshot
+        .listeners
+        .iter()
+        .map(|l| {
+            let name = l
+                .pid
+                .and_then(|p| snapshot.process(p))
+                .map(|p| p.name.clone());
+            ((l.port, l.protocol, l.pid), name)
+        })
+        .collect()
+}
+
+/// Opened/closed events between two snapshots, in port order
+pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Event> {
+    let before = keys(prev);
+    let after = keys(next);
+    let mut events = Vec::new();
+
+    for ((port, proto, pid), name) in &after {
+        if !before.contains_key(&(*port, *proto, *pid)) {
+            let who = name.as_deref().unwrap_or("unknown process");
+            events.push(
+                Event::new(
+                    EventKind::Opened,
+                    format!(":{port} {who} started"),
+                    Actor::System,
+                )
+                .port(*port)
+                .pid(*pid)
+                .process(name.clone()),
+            );
+        }
+    }
+    for ((port, proto, pid), name) in &before {
+        if !after.contains_key(&(*port, *proto, *pid)) {
+            let who = name.as_deref().unwrap_or("unknown process");
+            let exited = pid.is_some_and(|p| !crate::kill::is_running(p));
+            let how = if exited {
+                "exited"
+            } else {
+                "stopped listening"
+            };
+            events.push(
+                Event::new(
+                    EventKind::Closed,
+                    format!(":{port} {who} {how}"),
+                    Actor::System,
+                )
+                .port(*port)
+                .pid(*pid)
+                .process(name.clone()),
+            );
+        }
+    }
+    events.sort_by_key(|e| (e.port, e.kind as u8));
+    events
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::Listener;
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
+    fn l(port: u16, pid: u32, v6: bool) -> Listener {
+        Listener {
+            port,
+            protocol: Protocol::Tcp,
+            address: if v6 {
+                IpAddr::V6(Ipv6Addr::LOCALHOST)
+            } else {
+                IpAddr::V4(Ipv4Addr::LOCALHOST)
+            },
+            pid: Some(pid),
+            connections: 0,
+        }
+    }
+
+    #[test]
+    fn reports_opened_and_closed_once_per_port() {
+        let prev = Snapshot {
+            listeners: vec![l(3000, 999_991, false), l(3000, 999_991, true)],
+            ..Default::default()
+        };
+        let next = Snapshot {
+            listeners: vec![l(5173, 999_992, false), l(5173, 999_992, true)],
+            ..Default::default()
+        };
+        let events = diff(&prev, &next);
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].kind, EventKind::Closed);
+        assert_eq!(events[0].port, Some(3000));
+        assert!(events[0].text.ends_with("exited"));
+        assert_eq!(events[1].kind, EventKind::Opened);
+        assert_eq!(events[1].port, Some(5173));
+    }
+
+    #[test]
+    fn no_change_no_events() {
+        let snap = Snapshot {
+            listeners: vec![l(3000, 1, false)],
+            ..Default::default()
+        };
+        assert!(diff(&snap, &snap).is_empty());
+    }
+}

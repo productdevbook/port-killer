@@ -73,3 +73,6 @@ __pycache__/
 AppDir/
 *.AppImage
 appimagetool
+
+# Rust
+/target/

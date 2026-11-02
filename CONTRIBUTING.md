@@ -6,7 +6,7 @@
 - **Xcode 16+** with Swift 6.0 (for macOS)
 - **.NET 9 SDK** (for Windows)
 - **Python 3.9+**, PyGObject (GTK 3) and libayatana-appindicator (for Linux)
-- **Rust stable** (for `portkiller-core`, used by the Linux app only)
+- **Rust stable** (for the v4 daemon `pkd`, the `pk` CLI and the shared core in `crates/`)
 
 ## Setup
 
@@ -86,14 +86,24 @@ dotnet publish -c Release -r win-x64  # Release
 
 ### Linux
 
-The tray app is plain Python, so there is no build step. The Rust core is
-built separately:
+The tray app is plain Python, so there is no build step.
+
+### Daemon and CLI (v4, all platforms)
+
+The Rust workspace at the repo root builds `pkd` (the daemon) and `pk` (the CLI):
 
 ```bash
-cd portkiller-core
-cargo build              # Debug
-cargo build --release    # Release
+cargo build                  # Debug: target/debug/pkd, target/debug/pk
+cargo build --release        # Release
+
+./target/debug/pk            # Works without the daemon (agentless)
+./target/debug/pk daemon start
+./target/debug/pk daemon status
 ```
+
+Set `PORTKILLER_SOCKET`, `PORTKILLER_DB` and `PORTKILLER_CONFIG` to run a dev
+daemon next to an installed one. `PK_LOG=debug` turns on verbose logs.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 Releases ship an AppImage, produced by the `build-linux` job in
 `.github/workflows/release.yml`.
@@ -107,8 +117,8 @@ cd platforms/macos && swift test
 # Linux tray app (parser tests, no GTK needed)
 python3 -m unittest discover -s platforms/linux/tests
 
-# Rust core (Linux only)
-cd portkiller-core && cargo test
+# Rust workspace (core, proto, store, pkd, pk)
+cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 ## Pull Requests
@@ -160,7 +170,10 @@ platforms/
     │   └── ui/                    # Tray, window, dialogs
     └── tests/                     # Parser tests
 
-portkiller-core/                   # Rust core (Linux only)
-├── src/scanner/                   # Port scanning
-└── src/process/                   # Process termination
+crates/                            # Rust workspace (v4)
+├── portkiller-core/               # Scan, process info, projects, Docker, kill
+├── portkiller-proto/              # JSON-RPC types, socket endpoint, client
+├── portkiller-store/              # SQLite history + activity log
+├── pkd/                           # Daemon: scan loop, RPC server, rules, routes
+└── pk/                            # CLI
 ```

@@ -1,0 +1,525 @@
+//! Routes: supervised tunnels out (Cloudflare, Tailscale) and forwards in (kubectl)
+//!
+//! Each provider is an external CLI we already expect developers to have. The
+//! daemon owns the child process, watches its output for the moment it is
+//! live, restarts inbound forwards when they drop, and stops anything with an
+//! expiry when the time is up.
+
+use crate::daemon::Daemon;
+use portkiller_core::{Actor, Event, EventKind, now_ms};
+use portkiller_proto::{Route, RouteKind, RouteSpec, RouteState, RpcError, methods::notify};
+use std::collections::HashMap;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, Weak};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::Command;
+use tokio::sync::oneshot;
+
+const MAX_OUTBOUND_RESTARTS: u32 = 3;
+
+struct Entry {
+    route: Route,
+    stop: Option<oneshot::Sender<String>>,
+}
+
+pub struct RouteManager {
+    daemon: Weak<Daemon>,
+    routes: Mutex<HashMap<String, Entry>>,
+    next_id: AtomicU64,
+}
+
+impl RouteManager {
+    pub fn new(daemon: Weak<Daemon>) -> Self {
+        Self {
+            daemon,
+            routes: Mutex::new(HashMap::new()),
+            next_id: AtomicU64::new(1),
+        }
+    }
+
+    pub fn list(&self) -> Vec<Route> {
+        let mut routes: Vec<Route> = self
+            .routes
+            .lock()
+            .unwrap()
+            .values()
+            .map(|e| e.route.clone())
+            .collect();
+        routes.sort_by_key(|r| r.started_at);
+        routes
+    }
+
+    pub async fn start(&self, spec: RouteSpec) -> Result<Route, RpcError> {
+        let tool = spec.kind.tool();
+        if which(tool).is_none() {
+            return Err(RpcError::new(
+                RpcError::PROVIDER_UNAVAILABLE,
+                format!("`{tool}` is not installed or not on PATH"),
+            ));
+        }
+        let id = format!("route-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        let now = now_ms();
+        let route = Route {
+            id: id.clone(),
+            direction: spec.kind.direction(),
+            state: RouteState::Starting,
+            address: None,
+            started_at: now,
+            expires_at: spec.expires_in_ms.map(|ms| now + ms),
+            pid: None,
+            spec: spec.clone(),
+        };
+
+        let (stop_tx, stop_rx) = oneshot::channel();
+        self.routes.lock().unwrap().insert(
+            id.clone(),
+            Entry {
+                route: route.clone(),
+                stop: Some(stop_tx),
+            },
+        );
+
+        let weak = self.daemon.clone();
+        match &spec.kind {
+            RouteKind::TailscaleServe | RouteKind::TailscaleFunnel => {
+                let funnel = matches!(spec.kind, RouteKind::TailscaleFunnel);
+                tokio::spawn(run_tailscale(
+                    weak,
+                    id.clone(),
+                    spec.local_port,
+                    funnel,
+                    stop_rx,
+                ));
+            }
+            _ => {
+                tokio::spawn(supervise(weak, id.clone(), spec.clone(), stop_rx));
+            }
+        }
+
+        if let Some(ms) = spec.expires_in_ms {
+            let weak = self.daemon.clone();
+            let id = id.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(ms)).await;
+                if let Some(d) = weak.upgrade() {
+                    let _ = d.routes.stop(&id, "expired").await;
+                }
+            });
+        }
+        Ok(route)
+    }
+
+    pub async fn stop(&self, id: &str, reason: &str) -> Result<Route, RpcError> {
+        let sender = {
+            let mut routes = self.routes.lock().unwrap();
+            let entry = routes
+                .get_mut(id)
+                .ok_or_else(|| RpcError::not_found(format!("no route `{id}`")))?;
+            entry.stop.take()
+        };
+        if let Some(tx) = sender {
+            let _ = tx.send(reason.to_string());
+        }
+        // Give the supervisor a moment to tear down and report
+        for _ in 0..40 {
+            if let Some(route) = self.get(id) {
+                if matches!(
+                    route.state,
+                    RouteState::Stopped { .. } | RouteState::Failed { .. }
+                ) {
+                    return Ok(route);
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        self.get(id)
+            .ok_or_else(|| RpcError::not_found(format!("no route `{id}`")))
+    }
+
+    pub async fn stop_for_port(&self, port: u16, reason: &str) -> usize {
+        let ids: Vec<String> = self
+            .list()
+            .into_iter()
+            .filter(|r| r.spec.local_port == port && is_active(&r.state))
+            .map(|r| r.id)
+            .collect();
+        for id in &ids {
+            let _ = self.stop(id, reason).await;
+        }
+        ids.len()
+    }
+
+    pub async fn stop_all(&self, reason: &str) {
+        let ids: Vec<String> = self
+            .list()
+            .into_iter()
+            .filter(|r| is_active(&r.state))
+            .map(|r| r.id)
+            .collect();
+        for id in ids {
+            let _ = self.stop(&id, reason).await;
+        }
+    }
+
+    fn get(&self, id: &str) -> Option<Route> {
+        self.routes.lock().unwrap().get(id).map(|e| e.route.clone())
+    }
+
+    /// Apply a change, then tell subscribers and the activity log
+    fn update(&self, id: &str, f: impl FnOnce(&mut Route)) {
+        let (route, changed_state) = {
+            let mut routes = self.routes.lock().unwrap();
+            let Some(entry) = routes.get_mut(id) else {
+                return;
+            };
+            let before = std::mem::discriminant(&entry.route.state);
+            f(&mut entry.route);
+            let after = std::mem::discriminant(&entry.route.state);
+            (entry.route.clone(), before != after)
+        };
+        let Some(daemon) = self.daemon.upgrade() else {
+            return;
+        };
+        daemon.publish(notify::ROUTE, &route);
+        if changed_state {
+            let mut e = Event::new(EventKind::Route, describe(&route), Actor::System);
+            e.port = Some(route.spec.local_port);
+            daemon.record(e);
+        }
+    }
+}
+
+fn is_active(state: &RouteState) -> bool {
+    !matches!(
+        state,
+        RouteState::Stopped { .. } | RouteState::Failed { .. }
+    )
+}
+
+fn via(kind: &RouteKind) -> &'static str {
+    match kind {
+        RouteKind::CloudflareQuick => "cloudflare quick",
+        RouteKind::CloudflareNamed { .. } => "cloudflare named",
+        RouteKind::TailscaleServe => "tailscale serve",
+        RouteKind::TailscaleFunnel => "tailscale funnel",
+        RouteKind::Kubectl { .. } => "kubectl",
+    }
+}
+
+fn describe(route: &Route) -> String {
+    let port = route.spec.local_port;
+    let via = via(&route.spec.kind);
+    match &route.state {
+        RouteState::Starting => format!(":{port} starting {via}"),
+        RouteState::Live => format!(
+            ":{port} live via {via} at {}",
+            route.address.as_deref().unwrap_or("?")
+        ),
+        RouteState::Reconnecting { attempt } => {
+            format!(":{port} {via} reconnecting, try {attempt}")
+        }
+        RouteState::Stopped { reason } => format!(":{port} {via} stopped ({reason})"),
+        RouteState::Failed { error } => format!(":{port} {via} failed: {error}"),
+    }
+}
+
+fn command_for(spec: &RouteSpec) -> Command {
+    let port = spec.local_port;
+    match &spec.kind {
+        RouteKind::CloudflareQuick => {
+            let mut c = Command::new("cloudflared");
+            c.args(["tunnel", "--no-autoupdate", "--url"])
+                .arg(format!("http://localhost:{port}"));
+            c
+        }
+        RouteKind::CloudflareNamed { tunnel, .. } => {
+            let mut c = Command::new("cloudflared");
+            c.args(["tunnel", "--no-autoupdate", "run", "--url"])
+                .arg(format!("http://localhost:{port}"))
+                .arg(tunnel);
+            c
+        }
+        RouteKind::Kubectl {
+            context,
+            namespace,
+            resource,
+            remote_port,
+        } => {
+            let mut c = Command::new("kubectl");
+            if let Some(ctx) = context {
+                c.args(["--context", ctx]);
+            }
+            c.args(["-n", namespace, "port-forward", resource])
+                .arg(format!("{port}:{remote_port}"));
+            c
+        }
+        RouteKind::TailscaleServe | RouteKind::TailscaleFunnel => unreachable!("not supervised"),
+    }
+}
+
+/// Recognise the "it is live" line in a provider's output
+fn live_address(spec: &RouteSpec, line: &str) -> Option<String> {
+    match &spec.kind {
+        RouteKind::CloudflareQuick => line
+            .split_whitespace()
+            .find(|w| w.starts_with("https://") && w.contains(".trycloudflare.com"))
+            .map(|w| w.trim_end_matches(['|', ' ']).to_string()),
+        RouteKind::CloudflareNamed { hostname, .. } => line
+            .contains("Registered tunnel connection")
+            .then(|| format!("https://{hostname}")),
+        RouteKind::Kubectl { .. } => line
+            .contains("Forwarding from")
+            .then(|| format!("localhost:{}", spec.local_port)),
+        _ => None,
+    }
+}
+
+async fn supervise(
+    weak: Weak<Daemon>,
+    id: String,
+    spec: RouteSpec,
+    mut stop_rx: oneshot::Receiver<String>,
+) {
+    let inbound = matches!(spec.kind, RouteKind::Kubectl { .. });
+    let mut attempt = 0u32;
+    loop {
+        let Some(daemon) = weak.upgrade() else { return };
+        let mut cmd = command_for(&spec);
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                daemon.routes.update(&id, |r| {
+                    r.state = RouteState::Failed {
+                        error: e.to_string(),
+                    }
+                });
+                return;
+            }
+        };
+        daemon.routes.update(&id, |r| r.pid = child.id());
+
+        let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
+        let mut err = BufReader::new(child.stderr.take().unwrap()).lines();
+        let mut last_line = String::new();
+        let mut went_live = false;
+        drop(daemon);
+
+        let (mut out_open, mut err_open) = (true, true);
+        let stopped: Option<String> = loop {
+            let line = tokio::select! {
+                reason = &mut stop_rx => break Some(reason.unwrap_or_else(|_| "stopped".into())),
+                l = out.next_line(), if out_open => l.ok().flatten().or_else(|| { out_open = false; None }),
+                l = err.next_line(), if err_open => l.ok().flatten().or_else(|| { err_open = false; None }),
+                _ = child.wait() => break None,
+            };
+            let Some(line) = line else { continue };
+            if let Some(addr) = live_address(&spec, &line) {
+                went_live = true;
+                attempt = 0;
+                if let Some(d) = weak.upgrade() {
+                    d.routes.update(&id, |r| {
+                        r.state = RouteState::Live;
+                        r.address = Some(addr);
+                    });
+                }
+            }
+            if !line.trim().is_empty() {
+                last_line = line;
+            }
+        };
+
+        let Some(daemon) = weak.upgrade() else { return };
+        if let Some(reason) = stopped {
+            let _ = child.kill().await;
+            daemon.routes.update(&id, |r| {
+                r.state = RouteState::Stopped { reason };
+                r.pid = None;
+            });
+            return;
+        }
+
+        // The provider exited on its own
+        attempt += 1;
+        let give_up = !inbound && (attempt > MAX_OUTBOUND_RESTARTS || !went_live);
+        if give_up {
+            let error = if last_line.is_empty() {
+                "exited".to_string()
+            } else {
+                last_line
+            };
+            daemon.routes.update(&id, |r| {
+                r.state = RouteState::Failed { error };
+                r.pid = None;
+            });
+            return;
+        }
+        daemon.routes.update(&id, |r| {
+            r.state = RouteState::Reconnecting { attempt };
+            r.pid = None;
+        });
+        drop(daemon);
+        let backoff = Duration::from_secs(u64::from(2u32.saturating_pow(attempt.min(5))).min(30));
+        tokio::select! {
+            _ = tokio::time::sleep(backoff) => {}
+            reason = &mut stop_rx => {
+                if let Some(d) = weak.upgrade() {
+                    d.routes.update(&id, |r| {
+                        r.state = RouteState::Stopped { reason: reason.unwrap_or_else(|_| "stopped".into()) }
+                    });
+                }
+                return;
+            }
+        }
+    }
+}
+
+/// `tailscale serve/funnel --bg` configures tailscaled and returns; there is
+/// no child to supervise, so stopping turns the config off again
+async fn run_tailscale(
+    weak: Weak<Daemon>,
+    id: String,
+    port: u16,
+    funnel: bool,
+    stop_rx: oneshot::Receiver<String>,
+) {
+    let verb = if funnel { "funnel" } else { "serve" };
+    let result = Command::new("tailscale")
+        .args([verb, "--bg", &port.to_string()])
+        .output()
+        .await;
+    let Some(daemon) = weak.upgrade() else { return };
+    match result {
+        Ok(o) if o.status.success() => {
+            let address = tailnet_name().await.map(|n| format!("https://{n}"));
+            daemon.routes.update(&id, |r| {
+                r.state = RouteState::Live;
+                r.address = address;
+            });
+        }
+        Ok(o) => {
+            let error = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            daemon
+                .routes
+                .update(&id, |r| r.state = RouteState::Failed { error });
+            return;
+        }
+        Err(e) => {
+            daemon.routes.update(&id, |r| {
+                r.state = RouteState::Failed {
+                    error: e.to_string(),
+                }
+            });
+            return;
+        }
+    }
+    drop(daemon);
+
+    let reason = stop_rx.await.unwrap_or_else(|_| "stopped".into());
+    let _ = Command::new("tailscale")
+        .args([verb, "--https=443", "off"])
+        .output()
+        .await;
+    if let Some(d) = weak.upgrade() {
+        d.routes
+            .update(&id, |r| r.state = RouteState::Stopped { reason });
+    }
+}
+
+async fn tailnet_name() -> Option<String> {
+    let out = Command::new("tailscale")
+        .args(["status", "--json"])
+        .output()
+        .await
+        .ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    let name = v.get("Self")?.get("DNSName")?.as_str()?;
+    Some(name.trim_end_matches('.').to_string())
+}
+
+/// Find an executable on PATH
+pub fn which(tool: &str) -> Option<std::path::PathBuf> {
+    let exts: &[&str] = if cfg!(windows) {
+        &[".exe", ".cmd", ""]
+    } else {
+        &[""]
+    };
+    std::env::split_paths(&std::env::var_os("PATH")?).find_map(|dir| {
+        exts.iter()
+            .map(|ext| dir.join(format!("{tool}{ext}")))
+            .find(|p| p.is_file())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spec(kind: RouteKind) -> RouteSpec {
+        RouteSpec {
+            kind,
+            local_port: 3000,
+            expires_in_ms: None,
+        }
+    }
+
+    #[test]
+    fn spots_quick_tunnel_url() {
+        let line = "2026-11-02T10:00:00Z INF |  https://random-words-here.trycloudflare.com  |";
+        assert_eq!(
+            live_address(&spec(RouteKind::CloudflareQuick), line).as_deref(),
+            Some("https://random-words-here.trycloudflare.com")
+        );
+        assert_eq!(
+            live_address(&spec(RouteKind::CloudflareQuick), "INF Starting"),
+            None
+        );
+    }
+
+    #[test]
+    fn spots_kubectl_forward() {
+        let k = spec(RouteKind::Kubectl {
+            context: None,
+            namespace: "default".into(),
+            resource: "svc/payments".into(),
+            remote_port: 443,
+        });
+        assert_eq!(
+            live_address(&k, "Forwarding from 127.0.0.1:3000 -> 443").as_deref(),
+            Some("localhost:3000")
+        );
+    }
+
+    #[test]
+    fn kubectl_command_line() {
+        let k = spec(RouteKind::Kubectl {
+            context: Some("prod-eu".into()),
+            namespace: "pay".into(),
+            resource: "svc/payments".into(),
+            remote_port: 443,
+        });
+        let cmd = command_for(&k);
+        let args: Vec<_> = cmd
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            [
+                "--context",
+                "prod-eu",
+                "-n",
+                "pay",
+                "port-forward",
+                "svc/payments",
+                "3000:443"
+            ]
+        );
+    }
+}

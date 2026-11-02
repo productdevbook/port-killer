@@ -1,0 +1,998 @@
+//! `pk`: PortKiller on the command line
+//!
+//! Talks to `pkd` when it is running. Without it, `pk`, `pk ls`, `pk kill`
+//! and `pk free` still work by scanning in-process.
+
+mod fmt;
+mod local;
+
+use anyhow::{Context, Result, bail};
+use clap::{Parser, Subcommand, ValueEnum};
+use fmt::{Table, bold, bytes, clock, coral, muted, parse_duration, uptime};
+use portkiller_core::{Event, EventKind, Inventory, KillMode, Runtime, Service, now_ms};
+use portkiller_proto::client::{Client, ClientError};
+use portkiller_proto::{
+    CompareReport, CompareWatch, EventsQuery, HistoryQuery, KillOutcome, KillParams, ListPorts,
+    PortRow, Route, RouteId, RouteKind, RouteSpec, RouteState, Rule, Sample, Status, Subscribe,
+    Topic, methods as m,
+};
+use serde_json::{Value, json};
+
+#[derive(Parser)]
+#[command(
+    name = "pk",
+    version,
+    about = "See and stop what is running on your ports"
+)]
+struct Cli {
+    /// Print JSON instead of tables
+    #[arg(long, global = true)]
+    json: bool,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Services grouped by project (the default)
+    Services,
+    /// Every listening port, flat
+    Ls {
+        /// Include system processes and sockets of other users
+        #[arg(short, long)]
+        all: bool,
+    },
+    /// Stop whatever holds these ports, PIDs or services
+    ///
+    /// Targets: `3000` or `:3000` (port), `pid:1234`, `svc:<id>`
+    Kill {
+        #[arg(required = true)]
+        targets: Vec<String>,
+        /// Do not ask the process to exit first
+        #[arg(short, long)]
+        force: bool,
+        /// Leave child processes running
+        #[arg(long)]
+        no_tree: bool,
+    },
+    /// Free a port, then run a command on it: `pk free 3000 -- pnpm dev`
+    Free {
+        port: u16,
+        #[arg(last = true)]
+        command: Vec<String>,
+    },
+    /// Stop every service in a project
+    Stop { project: String },
+    /// The activity log
+    Events {
+        /// Keep printing new events
+        #[arg(short, long)]
+        follow: bool,
+        #[arg(long)]
+        port: Option<u16>,
+        #[arg(short = 'n', long, default_value_t = 30)]
+        limit: u32,
+    },
+    /// Resource history of a port
+    History {
+        port: u16,
+        /// How far back: 30m, 6h, 2d
+        #[arg(long, default_value = "1h")]
+        since: String,
+    },
+    /// Watch two or more running ports side by side. Bring your own load.
+    Compare {
+        #[arg(required = true, num_args = 2..)]
+        ports: Vec<u16>,
+        /// How long to sample
+        #[arg(long = "for", default_value = "1m")]
+        duration: String,
+        /// Print a Markdown table, ready to paste
+        #[arg(long)]
+        markdown: bool,
+    },
+    /// Make a local port reachable from elsewhere
+    Expose {
+        port: u16,
+        #[arg(long, value_enum, default_value_t = Via::Quick)]
+        via: Via,
+        /// Named tunnel (with --via named)
+        #[arg(long)]
+        tunnel: Option<String>,
+        /// Public hostname (with --via named)
+        #[arg(long)]
+        hostname: Option<String>,
+        /// Stop automatically after: 30m, 2h
+        #[arg(long = "for")]
+        duration: Option<String>,
+    },
+    /// Bring a Kubernetes service to localhost: `pk forward svc/api 8080:80`
+    Forward {
+        resource: String,
+        /// LOCAL:REMOTE
+        ports: String,
+        #[arg(short, long, default_value = "default")]
+        namespace: String,
+        #[arg(long)]
+        context: Option<String>,
+    },
+    /// Live and recent routes
+    Routes,
+    /// Stop a route
+    Unexpose { id: String },
+    /// Automations
+    Rules,
+    /// Manage the daemon
+    Daemon {
+        #[command(subcommand)]
+        action: DaemonAction,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Via {
+    /// Cloudflare quick tunnel, random URL, no account
+    Quick,
+    /// Cloudflare named tunnel on your domain
+    Named,
+    /// Tailscale serve, tailnet only
+    Tailscale,
+    /// Tailscale funnel, public
+    Funnel,
+}
+
+#[derive(Subcommand)]
+enum DaemonAction {
+    Status,
+    Start,
+    Stop,
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    if let Err(e) = run(cli).await {
+        eprintln!("{} {e:#}", coral("pk:"));
+        std::process::exit(1);
+    }
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    let json = cli.json;
+    match cli.command.unwrap_or(Command::Services) {
+        Command::Services => services(json).await,
+        Command::Ls { all } => ls(all, json).await,
+        Command::Kill {
+            targets,
+            force,
+            no_tree,
+        } => {
+            let mode = if force {
+                KillMode::Force
+            } else {
+                KillMode::Graceful
+            };
+            for t in targets {
+                let outcome = kill(parse_target(&t)?, mode, !no_tree, "cli").await?;
+                report_kill(&t, &outcome, json)?;
+            }
+            Ok(())
+        }
+        Command::Free { port, command } => free(port, command).await,
+        Command::Stop { project } => {
+            let outcome = kill(
+                portkiller_proto::Target::Project(project.clone()),
+                KillMode::Graceful,
+                true,
+                "cli",
+            )
+            .await?;
+            report_kill(&project, &outcome, json)
+        }
+        Command::Events {
+            follow,
+            port,
+            limit,
+        } => events(follow, port, limit, json).await,
+        Command::History { port, since } => history(port, &since, json).await,
+        Command::Compare {
+            ports,
+            duration,
+            markdown,
+        } => compare(ports, &duration, markdown, json).await,
+        Command::Expose {
+            port,
+            via,
+            tunnel,
+            hostname,
+            duration,
+        } => {
+            let kind = match via {
+                Via::Quick => RouteKind::CloudflareQuick,
+                Via::Named => RouteKind::CloudflareNamed {
+                    tunnel: tunnel.context("--via named needs --tunnel")?,
+                    hostname: hostname.context("--via named needs --hostname")?,
+                },
+                Via::Tailscale => RouteKind::TailscaleServe,
+                Via::Funnel => RouteKind::TailscaleFunnel,
+            };
+            start_route(kind, port, duration, json).await
+        }
+        Command::Forward {
+            resource,
+            ports,
+            namespace,
+            context,
+        } => {
+            let (local, remote) = ports
+                .split_once(':')
+                .context("ports must be LOCAL:REMOTE")?;
+            let kind = RouteKind::Kubectl {
+                context,
+                namespace,
+                resource,
+                remote_port: remote.parse().context("bad remote port")?,
+            };
+            start_route(kind, local.parse().context("bad local port")?, None, json).await
+        }
+        Command::Routes => {
+            let routes: Vec<Route> = daemon().await?.call(m::ROUTES_LIST, Value::Null).await?;
+            if json {
+                return print_json(&routes);
+            }
+            print_routes(&routes);
+            Ok(())
+        }
+        Command::Unexpose { id } => {
+            let route: Route = daemon().await?.call(m::ROUTES_STOP, RouteId { id }).await?;
+            if json {
+                return print_json(&route);
+            }
+            print_routes(&[route]);
+            Ok(())
+        }
+        Command::Rules => {
+            let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
+            if json {
+                return print_json(&rules);
+            }
+            if rules.is_empty() {
+                println!("No automations. Add them in the app or under [[rules]] in config.toml.");
+            }
+            for r in rules {
+                let state = if r.enabled { "on " } else { "off" };
+                println!(
+                    "{state}  {}  {}",
+                    bold(&r.name),
+                    muted(&format!("{:?} → {} action(s)", r.when, r.then.len()))
+                );
+            }
+            Ok(())
+        }
+        Command::Daemon { action } => daemon_cmd(action, json).await,
+    }
+}
+
+// ---- connection -----------------------------------------------------------
+
+/// Connect, or `None` when pkd is not running
+async fn try_daemon() -> Result<Option<Client>> {
+    match Client::connect_default().await {
+        Ok(c) => Ok(Some(c)),
+        Err(ClientError::NotRunning(_)) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+async fn daemon() -> Result<Client> {
+    try_daemon()
+        .await?
+        .context("this needs the daemon; start it with `pk daemon start`")
+}
+
+fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+// ---- services & ports -----------------------------------------------------
+
+async fn inventory() -> Result<Inventory> {
+    match try_daemon().await? {
+        Some(mut c) => Ok(c.call(m::SERVICES_LIST, Value::Null).await?),
+        None => Ok(local::Local::new()?.scan()?.1),
+    }
+}
+
+async fn services(json: bool) -> Result<()> {
+    let inv = inventory().await?;
+    if json {
+        return print_json(&inv);
+    }
+    if inv.services.is_empty() {
+        println!(
+            "Nothing is listening. {}",
+            muted("(pk ls --all shows system ports)")
+        );
+        return Ok(());
+    }
+    let mut groups: Vec<(Option<&portkiller_core::Project>, Vec<&Service>)> = Vec::new();
+    for s in &inv.services {
+        let project = s.project_id.as_deref().and_then(|id| inv.project(id));
+        match groups
+            .iter_mut()
+            .find(|(p, _)| p.map(|p| &p.id) == project.map(|p| &p.id))
+        {
+            Some((_, list)) => list.push(s),
+            None => groups.push((project, vec![s])),
+        }
+    }
+    for (project, list) in groups {
+        match project {
+            Some(p) => {
+                let mut meta = Vec::new();
+                if let Some(root) = &p.root {
+                    meta.push(tilde(&root.display().to_string()));
+                }
+                if let Some(b) = &p.branch {
+                    meta.push(b.clone());
+                }
+                println!("{}  {}", bold(&p.name), muted(&meta.join(" · ")));
+            }
+            None => println!("{}", bold("Other")),
+        }
+        let mut t = Table::new(&["port", "service", "runtime", "up", "mem", "cpu", "conns"]);
+        for s in list {
+            t.row(vec![
+                s.ports
+                    .iter()
+                    .map(|p| format!(":{p}"))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                s.name.clone(),
+                runtime_label(s),
+                uptime(s.started_at),
+                if s.rss_bytes > 0 {
+                    bytes(s.rss_bytes)
+                } else {
+                    "—".into()
+                },
+                if s.pid.is_some() {
+                    format!("{:.1}%", s.cpu_percent)
+                } else {
+                    "—".into()
+                },
+                s.connections.to_string(),
+            ]);
+        }
+        t.print();
+        println!();
+    }
+    Ok(())
+}
+
+fn runtime_label(s: &Service) -> String {
+    match &s.source {
+        portkiller_core::ServiceSource::Docker { image, .. } => format!("docker {image}"),
+        _ if s.runtime == Runtime::Unknown => "—".into(),
+        _ => serde_json::to_value(s.runtime)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default(),
+    }
+}
+
+fn tilde(path: &str) -> String {
+    match std::env::var("HOME") {
+        Ok(home) if !home.is_empty() && path.starts_with(&home) => {
+            format!("~{}", &path[home.len()..])
+        }
+        _ => path.to_string(),
+    }
+}
+
+async fn ls(all: bool, json: bool) -> Result<()> {
+    let rows: Vec<PortRow> = match try_daemon().await? {
+        Some(mut c) => c.call(m::PORTS_LIST, ListPorts { all }).await?,
+        None => {
+            let (snap, inv) = local::Local::new()?.scan()?;
+            snap.listeners
+                .iter()
+                .filter_map(|l| {
+                    let process = l.pid.and_then(|p| snap.process(p)).cloned();
+                    let system = l.pid.is_none()
+                        || process.as_ref().is_some_and(|p| {
+                            p.process_type == portkiller_core::ProcessType::System
+                        });
+                    if system && !all {
+                        return None;
+                    }
+                    let service = inv.service_on_port(l.port);
+                    Some(PortRow {
+                        listener: l.clone(),
+                        service_id: service.map(|s| s.id.clone()),
+                        service: service.map(|s| s.name.clone()),
+                        project: service
+                            .and_then(|s| s.project_id.as_deref())
+                            .and_then(|id| inv.project(id))
+                            .map(|p| p.name.clone()),
+                        process,
+                    })
+                })
+                .collect()
+        }
+    };
+    if json {
+        return print_json(&rows);
+    }
+    let mut t = Table::new(&[
+        "port", "address", "pid", "process", "service", "project", "user", "mem",
+    ]);
+    for r in &rows {
+        let p = r.process.as_ref();
+        t.row(vec![
+            format!(":{}", r.listener.port),
+            r.listener.address.to_string(),
+            r.listener
+                .pid
+                .map(|p| p.to_string())
+                .unwrap_or_else(|| "?".into()),
+            p.map(|p| p.name.clone()).unwrap_or_else(|| "—".into()),
+            r.service.clone().unwrap_or_default(),
+            r.project.clone().unwrap_or_default(),
+            p.and_then(|p| p.user.clone()).unwrap_or_default(),
+            p.map(|p| bytes(p.rss_bytes)).unwrap_or_default(),
+        ]);
+    }
+    if t.is_empty() {
+        println!("Nothing is listening.");
+    } else {
+        t.print();
+    }
+    Ok(())
+}
+
+// ---- kill / free ----------------------------------------------------------
+
+fn parse_target(s: &str) -> Result<portkiller_proto::Target> {
+    use portkiller_proto::Target;
+    if let Some(pid) = s.strip_prefix("pid:") {
+        return Ok(Target::Pid(pid.parse().context("bad pid")?));
+    }
+    if let Some(id) = s.strip_prefix("svc:") {
+        return Ok(Target::Service(id.to_string()));
+    }
+    let port = s.trim_start_matches(':');
+    match port.parse::<u16>() {
+        Ok(p) if p > 0 => Ok(Target::Port(p)),
+        _ => bail!("`{s}` is not a port, pid:<n> or svc:<id>"),
+    }
+}
+
+async fn kill(
+    target: portkiller_proto::Target,
+    mode: KillMode,
+    tree: bool,
+    client: &str,
+) -> Result<KillOutcome> {
+    match try_daemon().await? {
+        Some(mut c) => {
+            let params = KillParams {
+                target,
+                mode,
+                tree,
+                client: Some(client.into()),
+            };
+            Ok(c.call(m::KILL, params).await?)
+        }
+        None => local::Local::new()?.kill(&target, mode, tree),
+    }
+}
+
+fn report_kill(what: &str, outcome: &KillOutcome, json: bool) -> Result<()> {
+    if json {
+        return print_json(outcome);
+    }
+    for pid in &outcome.stopped {
+        println!("{} {what} (pid {pid})", coral("stopped"));
+    }
+    for id in &outcome.containers {
+        println!("{} container {}", coral("stopped"), &id[..id.len().min(12)]);
+    }
+    for f in &outcome.failed {
+        eprintln!("{} {what}: {}", coral("failed"), f.error);
+    }
+    if !outcome.failed.is_empty() {
+        bail!(
+            "{} of {} could not be stopped",
+            outcome.failed.len(),
+            outcome.failed.len() + outcome.stopped.len()
+        );
+    }
+    Ok(())
+}
+
+async fn free(port: u16, command: Vec<String>) -> Result<()> {
+    match kill(
+        portkiller_proto::Target::Port(port),
+        KillMode::Graceful,
+        true,
+        "pk free",
+    )
+    .await
+    {
+        Ok(outcome) => report_kill(&format!(":{port}"), &outcome, false)?,
+        Err(e) if e.to_string().contains("nothing") => {}
+        Err(e) => return Err(e),
+    }
+    // Wait for the socket to actually close; TIME_WAIT can lag the process
+    for _ in 0..30 {
+        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    let Some((program, args)) = command.split_first() else {
+        println!(":{port} is free");
+        return Ok(());
+    };
+    let mut cmd = std::process::Command::new(program);
+    cmd.args(args).env("PORT", port.to_string());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let err = cmd.exec();
+        bail!("cannot run `{program}`: {err}");
+    }
+    #[cfg(not(unix))]
+    {
+        let status = cmd
+            .status()
+            .with_context(|| format!("cannot run `{program}`"))?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+}
+
+// ---- activity & history ---------------------------------------------------
+
+fn print_event(e: &Event) {
+    let kind = match e.kind {
+        EventKind::Opened => "OPEN",
+        EventKind::Closed => "CLOSE",
+        EventKind::Killed => "KILL",
+        EventKind::Clash => "CLASH",
+        EventKind::Rule => "RULE",
+        EventKind::Route => "ROUTE",
+    };
+    let by = match &e.actor {
+        portkiller_core::Actor::System => "system".to_string(),
+        portkiller_core::Actor::User(c) => c.clone(),
+        portkiller_core::Actor::Automation(n) => format!("rule: {n}"),
+    };
+    println!(
+        "{}  {kind:<5}  {}  {}",
+        muted(&clock(e.at)),
+        e.text,
+        muted(&by)
+    );
+}
+
+async fn events(follow: bool, port: Option<u16>, limit: u32, json: bool) -> Result<()> {
+    let mut c = daemon().await?;
+    let mut list: Vec<Event> = c
+        .call(
+            m::EVENTS_LIST,
+            EventsQuery {
+                port,
+                limit: Some(limit),
+                ..Default::default()
+            },
+        )
+        .await?;
+    list.reverse();
+    for e in &list {
+        if json {
+            println!("{}", serde_json::to_string(e)?);
+        } else {
+            print_event(e);
+        }
+    }
+    if !follow {
+        return Ok(());
+    }
+    let _: bool = c
+        .call(
+            m::SUBSCRIBE,
+            Subscribe {
+                topics: vec![Topic::Events],
+            },
+        )
+        .await?;
+    loop {
+        let n = c.next_notification().await?;
+        let e: Event = serde_json::from_value(n.params)?;
+        if port.is_some() && e.port != port {
+            continue;
+        }
+        if json {
+            println!("{}", serde_json::to_string(&e)?);
+        } else {
+            print_event(&e);
+        }
+    }
+}
+
+async fn history(port: u16, since: &str, json: bool) -> Result<()> {
+    let window = parse_duration(since).map_err(anyhow::Error::msg)?;
+    let bucket = (window / 60).max(1_000);
+    let samples: Vec<Sample> = daemon()
+        .await?
+        .call(
+            m::HISTORY_GET,
+            HistoryQuery {
+                port,
+                since: Some(now_ms() - window),
+                bucket_ms: Some(bucket),
+            },
+        )
+        .await?;
+    if json {
+        return print_json(&samples);
+    }
+    if samples.is_empty() {
+        println!("No history for :{port} in the last {since}.");
+        return Ok(());
+    }
+    let peak_cpu = samples.iter().map(|s| s.cpu_percent).fold(0.0, f32::max);
+    let peak_mem = samples.iter().map(|s| s.rss_bytes).max().unwrap_or(0);
+    println!(
+        "{}  last {since}, {} points",
+        bold(&format!(":{port}")),
+        samples.len()
+    );
+    println!(
+        "cpu   {}  peak {peak_cpu:.1}%",
+        spark(samples.iter().map(|s| f64::from(s.cpu_percent)))
+    );
+    println!(
+        "mem   {}  peak {}",
+        spark(samples.iter().map(|s| s.rss_bytes as f64)),
+        bytes(peak_mem)
+    );
+    println!(
+        "conns {}",
+        spark(samples.iter().map(|s| f64::from(s.connections)))
+    );
+    Ok(())
+}
+
+fn spark(values: impl Iterator<Item = f64>) -> String {
+    const BARS: [char; 8] = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    let v: Vec<f64> = values.collect();
+    let max = v.iter().copied().fold(0.0, f64::max);
+    v.iter()
+        .map(|x| {
+            if max <= 0.0 {
+                BARS[0]
+            } else {
+                BARS[((x / max) * 7.0).round() as usize]
+            }
+        })
+        .collect()
+}
+
+// ---- compare --------------------------------------------------------------
+
+async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) -> Result<()> {
+    let ms = parse_duration(duration).map_err(anyhow::Error::msg)?;
+    let mut caller = daemon().await?;
+    let watch = tokio::spawn(async move {
+        caller
+            .call::<_, CompareReport>(
+                m::COMPARE_WATCH,
+                CompareWatch {
+                    ports,
+                    duration_ms: ms,
+                },
+            )
+            .await
+    });
+
+    // Progress on a second connection while the first waits for the report
+    if !json && std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        let started = now_ms();
+        let mut ticker = tokio::time::interval(std::time::Duration::from_millis(500));
+        while !watch.is_finished() {
+            ticker.tick().await;
+            let elapsed = (now_ms() - started).min(ms);
+            eprint!(
+                "\r{} {} / {}  ",
+                muted("sampling"),
+                fmt::duration_s(elapsed / 1_000),
+                fmt::duration_s(ms / 1_000)
+            );
+        }
+        eprint!("\r\x1b[2K");
+    }
+    let report = watch.await??;
+
+    if json {
+        return print_json(&report);
+    }
+    let head = |r: &portkiller_proto::CompareRow| {
+        format!(
+            ":{} {}",
+            r.port,
+            r.service.clone().unwrap_or_else(|| "—".into())
+        )
+    };
+    type Cell = Box<dyn Fn(&portkiller_proto::CompareRow) -> String>;
+    let lines: Vec<(&str, Cell)> = vec![
+        (
+            "runtime",
+            Box::new(|r| {
+                serde_json::to_value(r.runtime)
+                    .ok()
+                    .and_then(|v| v.as_str().map(String::from))
+                    .unwrap_or_default()
+            }),
+        ),
+        (
+            "cpu avg",
+            Box::new(|r| format!("{:.1}%", r.cpu_percent.avg)),
+        ),
+        (
+            "cpu p95",
+            Box::new(|r| format!("{:.1}%", r.cpu_percent.p95)),
+        ),
+        ("mem avg", Box::new(|r| bytes(r.rss_bytes.avg as u64))),
+        ("mem peak", Box::new(|r| bytes(r.rss_bytes.max as u64))),
+        (
+            "conns peak",
+            Box::new(|r| format!("{:.0}", r.connections.max)),
+        ),
+        ("restarts", Box::new(|r| r.restarts.to_string())),
+        ("samples", Box::new(|r| r.samples.to_string())),
+    ];
+    if markdown {
+        println!(
+            "| | {} |",
+            report.rows.iter().map(head).collect::<Vec<_>>().join(" | ")
+        );
+        println!("|---|{}", "---|".repeat(report.rows.len()));
+        for (label, f) in &lines {
+            println!(
+                "| {label} | {} |",
+                report.rows.iter().map(f).collect::<Vec<_>>().join(" | ")
+            );
+        }
+        println!(
+            "\n_{} of passive sampling with PortKiller_",
+            fmt::duration_s((report.until - report.since) / 1_000)
+        );
+        return Ok(());
+    }
+    let widths: Vec<usize> = report
+        .rows
+        .iter()
+        .map(|r| head(r).chars().count().max(10))
+        .collect();
+    print!("{:<12}", "");
+    for (r, w) in report.rows.iter().zip(&widths) {
+        print!("  {}", bold(&format!("{:<w$}", head(r))));
+    }
+    println!();
+    for (label, f) in &lines {
+        print!("{}", muted(&format!("{label:<12}")));
+        for (r, w) in report.rows.iter().zip(&widths) {
+            print!("  {:<w$}", f(r));
+        }
+        println!();
+    }
+    println!(
+        "{}",
+        muted("Share it: pk compare … --markdown, or open Compare in the app for a card.")
+    );
+    Ok(())
+}
+
+// ---- routes ---------------------------------------------------------------
+
+async fn start_route(
+    kind: RouteKind,
+    port: u16,
+    duration: Option<String>,
+    json: bool,
+) -> Result<()> {
+    let expires_in_ms = duration
+        .map(|d| parse_duration(&d))
+        .transpose()
+        .map_err(anyhow::Error::msg)?;
+    let mut c = daemon().await?;
+    let _: bool = c
+        .call(
+            m::SUBSCRIBE,
+            Subscribe {
+                topics: vec![Topic::Routes],
+            },
+        )
+        .await?;
+    let route: Route = c
+        .call(
+            m::ROUTES_START,
+            RouteSpec {
+                kind,
+                local_port: port,
+                expires_in_ms,
+            },
+        )
+        .await?;
+    // Wait until the provider reports live (or fails), so the URL is printed
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+    let mut latest = route;
+    while matches!(latest.state, RouteState::Starting) {
+        let n = tokio::time::timeout_at(deadline, c.next_notification()).await;
+        let Ok(n) = n else { break };
+        let r: Route = serde_json::from_value(n?.params)?;
+        if r.id == latest.id {
+            latest = r;
+        }
+    }
+    if json {
+        return print_json(&latest);
+    }
+    print_routes(&[latest]);
+    Ok(())
+}
+
+fn print_routes(routes: &[Route]) {
+    if routes.is_empty() {
+        println!("No routes. Try `pk expose 3000`.");
+        return;
+    }
+    let mut t = Table::new(&["id", "local", "via", "address", "state"]);
+    for r in routes {
+        let via = serde_json::to_value(&r.spec.kind)
+            .ok()
+            .and_then(|v| v.get("via").and_then(|v| v.as_str().map(String::from)))
+            .unwrap_or_default();
+        let state = match &r.state {
+            RouteState::Starting => "starting".into(),
+            RouteState::Live => "live".into(),
+            RouteState::Reconnecting { attempt } => format!("reconnecting ({attempt})"),
+            RouteState::Stopped { reason } => format!("stopped: {reason}"),
+            RouteState::Failed { error } => format!("failed: {error}"),
+        };
+        t.row(vec![
+            r.id.clone(),
+            format!(":{}", r.spec.local_port),
+            via,
+            r.address.clone().unwrap_or_else(|| "—".into()),
+            state,
+        ]);
+    }
+    t.print();
+}
+
+// ---- daemon ---------------------------------------------------------------
+
+async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
+    match action {
+        DaemonAction::Status => match try_daemon().await? {
+            Some(mut c) => {
+                let s: Status = c.call(m::DAEMON_STATUS, Value::Null).await?;
+                if json {
+                    return print_json(&s);
+                }
+                println!(
+                    "{} v{} (pid {}), up {}",
+                    bold("pkd running"),
+                    s.version,
+                    s.pid,
+                    fmt::duration_s((now_ms() - s.started_at) / 1_000)
+                );
+                println!(
+                    "  {} ports · {} services · {} projects · {} clients",
+                    s.ports, s.services, s.projects, s.clients
+                );
+                println!(
+                    "  scanning every {}s, last at {}",
+                    s.scan_interval_ms / 1_000,
+                    clock(s.last_scan_at)
+                );
+                println!("  {}", muted(&format!("socket {}", s.endpoint)));
+                println!("  {}", muted(&format!("history {}", s.database)));
+                println!("  {}", muted(&format!("config {}", s.config)));
+                Ok(())
+            }
+            None => {
+                if json {
+                    return print_json(&json!({ "running": false }));
+                }
+                println!("pkd is not running. Start it with `pk daemon start`.");
+                Ok(())
+            }
+        },
+        DaemonAction::Start => {
+            if try_daemon().await?.is_some() {
+                println!("pkd is already running");
+                return Ok(());
+            }
+            let exe = pkd_path().context("cannot find the `pkd` binary next to pk or on PATH")?;
+            let log_dir = portkiller_proto::endpoint::state_dir();
+            std::fs::create_dir_all(&log_dir)?;
+            let log = std::fs::File::create(log_dir.join("pkd.log"))?;
+            let mut cmd = std::process::Command::new(&exe);
+            cmd.stdin(std::process::Stdio::null())
+                .stdout(log.try_clone()?)
+                .stderr(log);
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                // Own process group: Ctrl-C in this terminal must not stop it
+                cmd.process_group(0);
+            }
+            cmd.spawn()
+                .with_context(|| format!("cannot start {}", exe.display()))?;
+            for _ in 0..50 {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                if try_daemon().await?.is_some() {
+                    println!("pkd started");
+                    return Ok(());
+                }
+            }
+            bail!(
+                "pkd did not come up; see {}",
+                log_dir.join("pkd.log").display()
+            )
+        }
+        DaemonAction::Stop => match try_daemon().await? {
+            Some(mut c) => {
+                let _: bool = c.call(m::DAEMON_SHUTDOWN, Value::Null).await?;
+                println!("pkd stopped");
+                Ok(())
+            }
+            None => {
+                println!("pkd is not running");
+                Ok(())
+            }
+        },
+    }
+}
+
+fn pkd_path() -> Option<std::path::PathBuf> {
+    let name = if cfg!(windows) { "pkd.exe" } else { "pkd" };
+    let sibling = std::env::current_exe().ok()?.with_file_name(name);
+    if sibling.is_file() {
+        return Some(sibling);
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use portkiller_proto::Target;
+
+    #[test]
+    fn targets() {
+        assert_eq!(parse_target("3000").unwrap(), Target::Port(3000));
+        assert_eq!(parse_target(":5173").unwrap(), Target::Port(5173));
+        assert_eq!(parse_target("pid:42").unwrap(), Target::Pid(42));
+        assert_eq!(
+            parse_target("svc:pid:42").unwrap(),
+            Target::Service("pid:42".into())
+        );
+        assert!(parse_target("0").is_err());
+        assert!(parse_target("web").is_err());
+    }
+
+    #[test]
+    fn sparkline() {
+        assert_eq!(spark([0.0, 50.0, 100.0].into_iter()), "▁▅█");
+        assert_eq!(spark([0.0, 0.0].into_iter()), "▁▁");
+    }
+}

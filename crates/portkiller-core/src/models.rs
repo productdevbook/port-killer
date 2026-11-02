@@ -1,79 +1,195 @@
 //! Core data models for PortKiller
 //!
-//! These models are platform-agnostic and used across all platforms.
+//! These models are platform-agnostic. They are what the daemon stores,
+//! what goes over the wire, and what every shell renders.
 
 use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
+use std::path::PathBuf;
 
-/// Information about a listening port and its associated process
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PortInfo {
+/// Transport protocol of a listening socket
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Protocol {
+    Tcp,
+    Udp,
+}
+
+/// A listening socket and the process that owns it
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Listener {
     /// The port number
     pub port: u16,
 
-    /// Process ID
-    pub pid: u32,
+    /// TCP or UDP
+    pub protocol: Protocol,
 
-    /// Short process name (e.g., "node", "python")
-    pub process_name: String,
+    /// Bound address (e.g. 127.0.0.1, 0.0.0.0, ::1)
+    pub address: IpAddr,
 
-    /// Full command line
-    pub command: String,
+    /// Owning process ID, `None` when the OS would not tell us (another user's socket)
+    pub pid: Option<u32>,
 
-    /// Listening address (e.g., "127.0.0.1", "*", "::1")
-    pub address: String,
-
-    /// Categorized process type
-    pub process_type: ProcessType,
-
-    /// Whether the port is currently active/listening
-    pub is_active: bool,
+    /// Established connections to this port at scan time
+    pub connections: u32,
 }
 
-impl PortInfo {
-    /// Create a new PortInfo
-    pub fn new(
-        port: u16,
-        pid: u32,
-        process_name: String,
-        command: String,
-        address: String,
-    ) -> Self {
-        let process_type = ProcessType::detect(&process_name, &command);
-        Self {
-            port,
-            pid,
-            process_name,
-            command,
-            address,
-            process_type,
-            is_active: true,
-        }
+impl Listener {
+    /// Whether the socket only accepts connections from this machine
+    pub fn is_loopback(&self) -> bool {
+        self.address.is_loopback()
     }
+}
 
-    /// Create with explicit process type
-    pub fn with_type(
-        port: u16,
-        pid: u32,
-        process_name: String,
-        command: String,
-        address: String,
-        process_type: ProcessType,
-    ) -> Self {
-        Self {
-            port,
-            pid,
-            process_name,
-            command,
-            address,
-            process_type,
-            is_active: true,
+/// What we know about a process at scan time
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProcessInfo {
+    pub pid: u32,
+    pub ppid: Option<u32>,
+
+    /// Short process name (e.g. "node", "python")
+    pub name: String,
+
+    /// Full command line, arguments joined by spaces
+    pub command: String,
+
+    pub exe: Option<PathBuf>,
+    pub cwd: Option<PathBuf>,
+    pub user: Option<String>,
+
+    /// Unix time in seconds when the process started
+    pub started_at: u64,
+
+    /// Resident memory in bytes
+    pub rss_bytes: u64,
+
+    /// CPU usage since the previous scan, 100 = one full core
+    pub cpu_percent: f32,
+
+    pub process_type: ProcessType,
+    pub runtime: Runtime,
+}
+
+/// The language runtime or tool that serves a port, used for grouping and compare
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Runtime {
+    Node,
+    Bun,
+    Python,
+    Ruby,
+    Php,
+    Java,
+    Go,
+    Rust,
+    Dotnet,
+    Docker,
+    #[default]
+    Unknown,
+}
+
+impl Runtime {
+    /// Detect the runtime from the process name and command line
+    pub fn detect(process_name: &str, command: &str) -> Self {
+        let name = process_name.to_lowercase();
+        let first = command
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_lowercase();
+        let is = |p: &str| name == p || name.starts_with(&format!("{p}.")) || first == p;
+
+        if is("bun") {
+            Runtime::Bun
+        } else if is("node") || name.starts_with("node") {
+            Runtime::Node
+        } else if name.starts_with("python")
+            || first.starts_with("python")
+            || is("uvicorn")
+            || is("gunicorn")
+        {
+            Runtime::Python
+        } else if is("ruby") || is("puma") || is("rails") {
+            Runtime::Ruby
+        } else if name.starts_with("php") {
+            Runtime::Php
+        } else if is("java") || name.contains("gradle") {
+            Runtime::Java
+        } else if is("dotnet") {
+            Runtime::Dotnet
+        } else if name.contains("docker") || name.starts_with("com.docker") || name == "vpnkit" {
+            Runtime::Docker
+        } else if command.contains("/go-build") || command.contains("/go/bin/") {
+            Runtime::Go
+        } else if command.contains("/target/debug/") || command.contains("/target/release/") {
+            Runtime::Rust
+        } else {
+            Runtime::Unknown
         }
     }
+}
+
+/// A folder that owns one or more services: a git repo, a package, a compose project
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Project {
+    /// Stable id: the root path, or `docker:<compose project>`
+    pub id: String,
+    pub name: String,
+    pub root: Option<PathBuf>,
+    pub branch: Option<String>,
+    pub kind: ProjectKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectKind {
+    Git,
+    Node,
+    Cargo,
+    Go,
+    Python,
+    Compose,
+    Folder,
+}
+
+/// One running thing a developer cares about: a process, or a container, and its ports
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Service {
+    /// Stable id across scans: `pid:<pid>` or `container:<id>`
+    pub id: String,
+
+    /// Human name, e.g. "web — pnpm dev" or "yuva-db-1"
+    pub name: String,
+
+    pub source: ServiceSource,
+    pub project_id: Option<String>,
+    pub runtime: Runtime,
+    pub process_type: ProcessType,
+
+    /// Root process of the service (the one we stop)
+    pub pid: Option<u32>,
+    pub ports: Vec<u16>,
+
+    pub started_at: u64,
+    pub rss_bytes: u64,
+    pub cpu_percent: f32,
+    pub connections: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ServiceSource {
+    Process,
+    Docker { container_id: String, image: String },
 }
 
 /// Categorization of process types for filtering and display
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[repr(u8)]
+#[serde(rename_all = "snake_case")]
 pub enum ProcessType {
     /// Web servers: nginx, apache, caddy, etc.
     WebServer = 0,
@@ -227,73 +343,6 @@ impl From<ProcessType> for u8 {
     }
 }
 
-/// Filter criteria for ports
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct PortFilter {
-    /// Text search (matches port, process name, command)
-    pub search_text: Option<String>,
-
-    /// Filter by process type
-    pub process_type: Option<ProcessType>,
-
-    /// Only show ports in this range
-    pub port_range: Option<(u16, u16)>,
-
-    /// Only show favorite ports
-    pub favorites_only: bool,
-}
-
-impl PortFilter {
-    /// Check if a port matches this filter
-    pub fn matches(&self, port: &PortInfo, favorites: &[u16]) -> bool {
-        // Search text filter
-        if let Some(ref text) = self.search_text {
-            let text_lower = text.to_lowercase();
-            let port_str = port.port.to_string();
-            if !port_str.contains(&text_lower)
-                && !port.process_name.to_lowercase().contains(&text_lower)
-                && !port.command.to_lowercase().contains(&text_lower)
-            {
-                return false;
-            }
-        }
-
-        // Process type filter
-        if let Some(ref ptype) = self.process_type {
-            if port.process_type != *ptype {
-                return false;
-            }
-        }
-
-        // Port range filter
-        if let Some((min, max)) = self.port_range {
-            if port.port < min || port.port > max {
-                return false;
-            }
-        }
-
-        // Favorites filter
-        if self.favorites_only && !favorites.contains(&port.port) {
-            return false;
-        }
-
-        true
-    }
-}
-
-/// A watched port configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WatchedPort {
-    /// The port number to watch
-    pub port: u16,
-
-    /// Whether to send notifications when status changes
-    pub notify_on_change: bool,
-
-    /// Last known state
-    pub last_active: bool,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,39 +372,29 @@ mod tests {
     }
 
     #[test]
-    fn test_port_filter() {
-        let port = PortInfo::new(
-            3000,
-            1234,
-            "node".to_string(),
-            "node server.js".to_string(),
-            "127.0.0.1".to_string(),
-        );
-
-        let filter = PortFilter {
-            search_text: Some("node".to_string()),
-            ..Default::default()
-        };
-        assert!(filter.matches(&port, &[]));
-
-        let filter = PortFilter {
-            search_text: Some("python".to_string()),
-            ..Default::default()
-        };
-        assert!(!filter.matches(&port, &[]));
-
-        let filter = PortFilter {
-            process_type: Some(ProcessType::Development),
-            ..Default::default()
-        };
-        assert!(filter.matches(&port, &[]));
-    }
-
-    #[test]
     fn test_process_type_conversion() {
         assert_eq!(u8::from(ProcessType::WebServer), 0);
         assert_eq!(u8::from(ProcessType::Database), 1);
         assert_eq!(ProcessType::from(0u8), ProcessType::WebServer);
         assert_eq!(ProcessType::from(255u8), ProcessType::Other);
+    }
+
+    #[test]
+    fn test_runtime_detection() {
+        assert_eq!(Runtime::detect("node", "node server.js"), Runtime::Node);
+        assert_eq!(Runtime::detect("bun", "bun run dev"), Runtime::Bun);
+        assert_eq!(
+            Runtime::detect("main", "/tmp/go-build123/b001/exe/main"),
+            Runtime::Go
+        );
+        assert_eq!(
+            Runtime::detect("python3.12", "python3.12 -m http.server"),
+            Runtime::Python
+        );
+        assert_eq!(
+            Runtime::detect("com.docker.backend", "com.docker.backend"),
+            Runtime::Docker
+        );
+        assert_eq!(Runtime::detect("nginx", "nginx"), Runtime::Unknown);
     }
 }

@@ -1,0 +1,15 @@
+[package]
+name = "portkiller-store"
+description = "SQLite history and activity log for pkd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+portkiller-core.workspace = true
+portkiller-proto = { workspace = true, default-features = false }
+rusqlite.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

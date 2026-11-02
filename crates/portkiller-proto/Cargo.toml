@@ -1,0 +1,21 @@
+[package]
+name = "portkiller-proto"
+description = "Wire protocol between pkd and its clients: JSON-RPC 2.0 over a local socket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["client"]
+# Async client and endpoint helpers; shells that only need the types can turn it off
+client = ["dep:interprocess", "dep:tokio"]
+
+[dependencies]
+portkiller-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+interprocess = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }

@@ -1,0 +1,176 @@
+//! The adaptive scan loop
+//!
+//! Scans fast right after something changed and backs off while nothing does
+//! (5 s → 30 s by default). Ports under `compare.watch` force a 1 s cadence.
+//! Each scan diffs against the last one, records events and samples, runs
+//! automations, and pushes the new inventory to subscribers.
+
+use crate::daemon::Daemon;
+use crate::rules;
+use portkiller_core::{Event, EventKind, Inventory, Snapshot, docker, events, inventory, now_ms};
+use portkiller_proto::{Sample, methods::notify};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+const WATCH_INTERVAL_MS: u64 = 1_000;
+const PRUNE_EVERY_MS: u64 = 60 * 60 * 1_000;
+
+pub async fn run(daemon: Arc<Daemon>) {
+    let mut last_prune = 0;
+    loop {
+        match scan_once(&daemon).await {
+            Ok(changes) => adapt_interval(&daemon, changes),
+            Err(e) => tracing::warn!(error = %e, "scan failed"),
+        }
+
+        if now_ms() - last_prune > PRUNE_EVERY_MS {
+            last_prune = now_ms();
+            prune(&daemon).await;
+        }
+
+        let wait = Duration::from_millis(daemon.interval_ms());
+        tokio::select! {
+            _ = tokio::time::sleep(wait) => {}
+            _ = daemon.wake.notified() => {}
+            _ = daemon.shutdown.notified() => return,
+        }
+    }
+}
+
+/// Scan, diff, record. Returns how many listeners changed.
+pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
+    let use_docker = daemon.config.read().await.scan.docker;
+    let worker = daemon.clone();
+    let (snapshot, inventory) = tokio::task::spawn_blocking(move || {
+        let containers = if use_docker {
+            docker::containers()
+        } else {
+            Vec::new()
+        };
+        let mut state = worker.scan.lock().unwrap();
+        let snapshot = state.scanner.scan()?;
+        let inventory = inventory::build(&snapshot, &containers, &mut state.projects);
+        anyhow::Ok((snapshot, inventory))
+    })
+    .await??;
+
+    let previous = std::mem::replace(&mut *daemon.snapshot.write().await, snapshot.clone());
+    let previous_inventory =
+        std::mem::replace(&mut *daemon.inventory.write().await, inventory.clone());
+
+    // The very first scan is the baseline, not "everything just opened"
+    let changes = if previous.taken_at == 0 {
+        Vec::new()
+    } else {
+        attribute(
+            events::diff(&previous, &snapshot),
+            &previous_inventory,
+            &inventory,
+        )
+    };
+    let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();
+
+    store_samples(daemon, &snapshot, &inventory);
+    daemon.publish(notify::INVENTORY, &inventory);
+    rules::on_events(daemon, &recorded).await;
+    Ok(recorded.len())
+}
+
+/// Fill in project ids: closed ports from the inventory they were last seen in
+fn attribute(mut events: Vec<Event>, before: &Inventory, now: &Inventory) -> Vec<Event> {
+    for e in &mut events {
+        let inventory = if e.kind == EventKind::Closed {
+            before
+        } else {
+            now
+        };
+        if let Some(port) = e.port {
+            e.project_id = inventory
+                .service_on_port(port)
+                .and_then(|s| s.project_id.clone());
+        }
+    }
+    events
+}
+
+/// One sample per listening port, using the service's totals so a port served
+/// by a process tree reports the whole tree
+fn store_samples(daemon: &Daemon, snapshot: &Snapshot, inventory: &Inventory) {
+    let mut ports: Vec<u16> = snapshot.listeners.iter().map(|l| l.port).collect();
+    ports.sort_unstable();
+    ports.dedup();
+
+    let samples: Vec<Sample> = ports
+        .into_iter()
+        .filter_map(|port| {
+            if let Some(s) = inventory.service_on_port(port) {
+                if s.pid.is_some() {
+                    return Some(Sample {
+                        at: snapshot.taken_at,
+                        port,
+                        pid: s.pid,
+                        cpu_percent: s.cpu_percent,
+                        rss_bytes: s.rss_bytes,
+                        connections: snapshot
+                            .on_port(port)
+                            .map(|l| l.connections)
+                            .max()
+                            .unwrap_or(0),
+                    });
+                }
+            }
+            let listener = snapshot.on_port(port).next()?;
+            let process = listener.pid.and_then(|p| snapshot.process(p));
+            Some(Sample {
+                at: snapshot.taken_at,
+                port,
+                pid: listener.pid,
+                cpu_percent: process.map(|p| p.cpu_percent).unwrap_or(0.0),
+                rss_bytes: process.map(|p| p.rss_bytes).unwrap_or(0),
+                connections: listener.connections,
+            })
+        })
+        .collect();
+
+    if let Err(e) = daemon.store.lock().unwrap().insert_samples(&samples) {
+        tracing::warn!(error = %e, "failed to store samples");
+    }
+}
+
+fn adapt_interval(daemon: &Daemon, changes: usize) {
+    let now = now_ms();
+    let watching = {
+        let mut watched = daemon.watched.lock().unwrap();
+        watched.retain(|_, until| *until > now);
+        !watched.is_empty()
+    };
+    let (min, max) = {
+        // try_read: never block the loop on a config write
+        match daemon.config.try_read() {
+            Ok(c) => (
+                c.scan.min_interval_ms,
+                c.scan.max_interval_ms.max(c.scan.min_interval_ms),
+            ),
+            Err(_) => (5_000, 30_000),
+        }
+    };
+    let next = if watching {
+        WATCH_INTERVAL_MS
+    } else if changes > 0 {
+        min
+    } else {
+        ((daemon.interval_ms() as f64 * 1.5) as u64).clamp(min, max)
+    };
+    daemon.interval_ms.store(next, Ordering::Relaxed);
+}
+
+async fn prune(daemon: &Daemon) {
+    let days = daemon.config.read().await.history.retention_days.max(1) as u64;
+    let before = now_ms().saturating_sub(days * 24 * 60 * 60 * 1_000);
+    match daemon.store.lock().unwrap().prune(before) {
+        Ok(n) if n > 0 => tracing::info!(rows = n, "pruned history"),
+        Ok(_) => {}
+        Err(e) => tracing::warn!(error = %e, "prune failed"),
+    }
+}

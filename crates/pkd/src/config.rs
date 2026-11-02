@@ -1,0 +1,50 @@
+//! `config.toml`, shared by the daemon, the CLI and every shell
+
+use anyhow::{Context, Result};
+use portkiller_proto::Config;
+use std::path::Path;
+
+pub fn load(path: &Path) -> Result<Config> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => toml::from_str(&text).with_context(|| format!("invalid {}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(e) => Err(e).with_context(|| format!("cannot read {}", path.display())),
+    }
+}
+
+pub fn save(path: &Path, config: &Config) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let text = toml::to_string_pretty(config)?;
+    // Write then rename, so a crash never leaves half a config behind
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use portkiller_proto::{Action, Rule, Trigger};
+
+    #[test]
+    fn round_trips_rules_through_toml() {
+        let dir = std::env::temp_dir().join(format!("pkd-config-{}", std::process::id()));
+        let path = dir.join("config.toml");
+        let mut config = Config::default();
+        config.rules.push(Rule {
+            id: "r1".into(),
+            name: "Notify on :3000".into(),
+            enabled: true,
+            when: Trigger::Opened,
+            conditions: vec![],
+            then: vec![Action::Notify { message: None }],
+        });
+        save(&path, &config).unwrap();
+        assert_eq!(load(&path).unwrap(), config);
+        assert_eq!(load(&dir.join("missing.toml")).unwrap(), Config::default());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
