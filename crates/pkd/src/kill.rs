@@ -68,6 +68,11 @@ pub async fn stop(
                     });
                     continue;
                 }
+                daemon
+                    .killing
+                    .lock()
+                    .unwrap()
+                    .insert(pid, portkiller_core::now_ms());
                 let worker = daemon.clone();
                 let result = tokio::task::spawn_blocking(move || {
                     let descendants = if tree {
@@ -100,10 +105,13 @@ pub async fn stop(
                         e.port = port;
                         daemon.record(e);
                     }
-                    Err(err) => outcome.failed.push(KillFailure {
-                        pid: Some(pid),
-                        error: err.to_string(),
-                    }),
+                    Err(err) => {
+                        daemon.killing.lock().unwrap().remove(&pid);
+                        outcome.failed.push(KillFailure {
+                            pid: Some(pid),
+                            error: err.to_string(),
+                        })
+                    }
                 }
             }
             Victim::Container {

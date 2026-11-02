@@ -39,6 +39,9 @@ pub struct Daemon {
     pub wake: Notify,
     /// Ports sampled every second until the given time (compare)
     pub watched: Mutex<HashMap<u16, u64>>,
+    /// PIDs we are stopping, with when we started: their `closed` event is
+    /// redundant with the `killed` one we record
+    pub killing: Mutex<HashMap<u32, u64>>,
 
     pub interval_ms: AtomicU64,
     pub clients: AtomicUsize,
@@ -68,6 +71,7 @@ impl Daemon {
             bus,
             wake: Notify::new(),
             watched: Mutex::new(HashMap::new()),
+            killing: Mutex::new(HashMap::new()),
             interval_ms: AtomicU64::new(interval),
             clients: AtomicUsize::new(0),
             shutdown: Notify::new(),

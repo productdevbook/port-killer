@@ -1,0 +1,57 @@
+# v4: what is left
+
+Status as of 2026-11-02, branch `v4`. Done: the Rust workspace (`portkiller-core`,
+`portkiller-proto`, `portkiller-store`, `pkd`, `pk`); see [ARCHITECTURE.md](ARCHITECTURE.md).
+Designs for everything below are on the v4 Design canvas.
+
+## Verify
+
+- [x] `pkd` on Windows: clippy, all tests and the daemon/CLI smoke test (named pipe, list, compare, kill, free, events) pass on Windows 11 ARM64 (UTM VM)
+- [ ] Windows: SERVICE column shows the parent (`wininit.exe`) for system services like `sshd.exe`; resolve the service name instead
+- [x] Linux: clippy, all tests and the daemon/CLI smoke test pass on Ubuntu 26.04 ARM64 (UTM VM). Root-owned sockets show `pid: None` as expected
+- [ ] Routes against the real tools: `cloudflared` quick and named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
+- [ ] Automations end to end: `every` rules with `idle_for`, webhook through `curl`, `exec` env vars
+
+## Known issues
+
+- [ ] Event noise: processes that open and close random high ports (seen with bun) flood the activity log. Debounce, or ignore ephemeral-range ports that live shorter than one scan
+- [ ] `connections` is a point-in-time count; short-lived HTTP connections are missed. Needs per-port traffic (nettop on macOS, eBPF on Linux, ETW on Windows)
+- [ ] `pk` prints clock times in UTC on Windows (`date +%z` fallback)
+- [ ] Sockets of other users and root show `pid: None` — needs the privileged helper
+- [ ] `ports.list` hides `ProcessType::System` by name heuristics only
+
+## Daemon
+
+- [ ] Run at login: launchd agent (macOS), systemd user unit (Linux), Task Scheduler / service (Windows), installed by the shells and `pk daemon install`
+- [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
+- [ ] Machines: SSH remotes, agentless (run `pk ls --json` over ssh) and with `pkd` installed (forward the socket)
+- [ ] Per-port traffic bytes (see above), feeding the detail page and compare
+- [ ] Clash events from `pk free` (currently logged as a normal kill)
+- [x] `closed` raced ahead of `killed` for ports PortKiller itself stopped; such `closed` events are now dropped
+- [ ] Inspectr provider and community provider plugins (ngrok)
+- [ ] Persist routes across daemon restarts (named tunnels, auto-start forwards)
+- [ ] UniFFI bindings of `portkiller-core` / `portkiller-proto` types for the native shells
+
+## CLI
+
+- [ ] `pk ui` (TUI)
+- [ ] `pk daemon install / uninstall` (login item)
+- [ ] Shell completions (zsh, bash, fish) via `clap_complete`
+- [ ] `pk compare` live table while sampling (today: progress line, table at the end)
+- [ ] Install paths: Homebrew formula, `cargo install`, release binaries
+
+## Shells
+
+- [ ] macOS: move the SwiftUI app onto `pkd` (menu-bar popover = Services, window = All ports / Routes / Automations / Activity / Settings, detail page, compare + share card)
+- [ ] macOS v3 bugs to not carry over: Kill All ignoring filters, Force Kill calling normal kill, unwired ⌘R/T/K, "Show Window" opening a missing sponsors window, no UI for `refreshInterval`, duplicated K8s UI, ~530 raw spacing / ~160 raw colors bypassing tokens
+- [ ] Windows: WinUI shell on `pkd` (current app is WPF/.NET 9; README wrongly says WinUI 3)
+- [ ] Linux: GTK4 / tray shell on `pkd`, replacing the Python GTK3 scanner
+- [ ] Migration of v3 preferences (favorites, watched ports, auto-kill, webhooks, tunnels) into `config.toml` rules
+- [ ] Share card renderer (1200×675 dark, 1080×1080 light) from a `CompareReport`
+- [ ] Onboarding, command palette, notifications through `alert`
+
+## Release
+
+- [ ] Ship `pkd` and `pk` inside each app bundle and as standalone binaries in `release.yml`
+- [ ] Sign / notarize the daemon with the macOS app
+- [ ] v4 README, website, changelog

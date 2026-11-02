@@ -15,6 +15,8 @@ use std::time::Duration;
 
 const WATCH_INTERVAL_MS: u64 = 1_000;
 const PRUNE_EVERY_MS: u64 = 60 * 60 * 1_000;
+/// How long a kill suppresses the matching `closed` events
+const KILLING_TTL_MS: u64 = 60_000;
 
 pub async fn run(daemon: Arc<Daemon>) {
     let mut last_prune = 0;
@@ -69,12 +71,28 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
             &inventory,
         )
     };
+    let changes = drop_own_kills(daemon, changes);
     let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();
 
     store_samples(daemon, &snapshot, &inventory);
     daemon.publish(notify::INVENTORY, &inventory);
     rules::on_events(daemon, &recorded).await;
     Ok(recorded.len())
+}
+
+/// A port we closed by killing its owner already has a `killed` event
+fn drop_own_kills(daemon: &Daemon, events: Vec<Event>) -> Vec<Event> {
+    let mut killing = daemon.killing.lock().unwrap();
+    let now = now_ms();
+    killing.retain(|_, since| now - *since < KILLING_TTL_MS);
+    events
+        .into_iter()
+        .filter(|e| {
+            let ours =
+                e.kind == EventKind::Closed && e.pid.is_some_and(|p| killing.contains_key(&p));
+            !ours
+        })
+        .collect()
 }
 
 /// Fill in project ids: closed ports from the inventory they were last seen in
