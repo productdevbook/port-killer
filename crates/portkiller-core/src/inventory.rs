@@ -82,6 +82,8 @@ pub fn build(
 
     // Then one service per owning process. A worker whose parent also listens
     // (vite + esbuild, gunicorn workers) folds into the parent's service.
+    // System supervisors (wininit → services → sshd) don't: they own unrelated
+    // daemons.
     let owners: BTreeSet<u32> = snapshot
         .listeners
         .iter()
@@ -92,7 +94,10 @@ pub fn build(
     for &pid in &owners {
         let mut root = pid;
         while let Some(parent) = snapshot.process(root).and_then(|p| p.ppid) {
-            if owners.contains(&parent) {
+            let supervisor = snapshot
+                .process(parent)
+                .is_some_and(|p| p.process_type == ProcessType::System);
+            if owners.contains(&parent) && !supervisor {
                 root = parent;
             } else {
                 break;
@@ -317,5 +322,22 @@ mod tests {
         assert_eq!(web.ports, vec![5173, 24678]);
         assert_eq!(web.rss_bytes, 2000);
         assert_eq!(web.connections, 4);
+    }
+
+    #[test]
+    fn system_supervisors_keep_their_children_separate() {
+        let mut snap = Snapshot::default();
+        snap.processes
+            .insert(600, proc(600, 4, "wininit.exe", "wininit.exe"));
+        snap.processes
+            .insert(700, proc(700, 600, "services.exe", "services.exe"));
+        snap.processes
+            .insert(800, proc(800, 700, "sshd.exe", "C:\\Windows\\sshd.exe"));
+        snap.listeners = vec![listen(49664, 600), listen(49670, 700), listen(22, 800)];
+
+        let inv = build(&snap, &[], &mut ProjectDetector::new());
+
+        assert_eq!(inv.services.len(), 3);
+        assert_eq!(inv.service_on_port(22).unwrap().name, "sshd.exe");
     }
 }

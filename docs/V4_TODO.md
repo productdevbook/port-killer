@@ -7,7 +7,7 @@ Designs for everything below are on the v4 Design canvas.
 ## Verify
 
 - [x] `pkd` on Windows: clippy, all tests and the daemon/CLI smoke test (named pipe, list, compare, kill, free, events) pass on Windows 11 ARM64 (UTM VM)
-- [ ] Windows: SERVICE column shows the parent (`wininit.exe`) for system services like `sshd.exe`; resolve the service name instead
+- [x] Windows: SERVICE column showed the parent (`wininit.exe`) for system services like `sshd.exe`; system supervisors no longer absorb their children
 - [x] Linux: clippy, all tests and the daemon/CLI smoke test pass on Ubuntu 26.04 ARM64 (UTM VM). Root-owned sockets show `pid: None` as expected
 - [ ] Routes against the real tools: `cloudflared` quick and named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
 - [ ] Automations end to end: `every` rules with `idle_for`, webhook through `curl`, `exec` env vars
