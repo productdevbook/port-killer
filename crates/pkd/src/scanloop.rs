@@ -72,6 +72,7 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
         )
     };
     let changes = drop_own_kills(daemon, changes);
+    let changes = drop_helper_ports(daemon, changes);
     let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();
 
     store_samples(daemon, &snapshot, &inventory);
@@ -91,6 +92,23 @@ fn drop_own_kills(daemon: &Daemon, events: Vec<Event>) -> Vec<Event> {
             let ours =
                 e.kind == EventKind::Closed && e.pid.is_some_and(|p| killing.contains_key(&p));
             !ours
+        })
+        .collect()
+}
+
+/// Ports our route processes open for themselves (cloudflared's metrics)
+fn drop_helper_ports(daemon: &Daemon, events: Vec<Event>) -> Vec<Event> {
+    let mut helpers = daemon.helpers.lock().unwrap();
+    let now = now_ms();
+    helpers.retain(|_, (_, exited)| *exited == u64::MAX || now - *exited < KILLING_TTL_MS);
+    events
+        .into_iter()
+        .filter(|e| {
+            let plumbing = matches!(e.kind, EventKind::Opened | EventKind::Closed)
+                && e.pid
+                    .and_then(|p| helpers.get(&p))
+                    .is_some_and(|(serves, _)| e.port != Some(*serves));
+            !plumbing
         })
         .collect()
 }

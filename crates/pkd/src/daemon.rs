@@ -42,6 +42,10 @@ pub struct Daemon {
     /// PIDs we are stopping, with when we started: their `closed` event is
     /// redundant with the `killed` one we record
     pub killing: Mutex<HashMap<u32, u64>>,
+    /// Route processes we spawned (cloudflared, kubectl): pid → (the port
+    /// they serve, when they exited or `u64::MAX` while running). Their own
+    /// side ports (metrics) are plumbing, not activity.
+    pub helpers: Mutex<HashMap<u32, (u16, u64)>>,
 
     pub interval_ms: AtomicU64,
     pub clients: AtomicUsize,
@@ -72,6 +76,7 @@ impl Daemon {
             wake: Notify::new(),
             watched: Mutex::new(HashMap::new()),
             killing: Mutex::new(HashMap::new()),
+            helpers: Mutex::new(HashMap::new()),
             interval_ms: AtomicU64::new(interval),
             clients: AtomicUsize::new(0),
             shutdown: Notify::new(),

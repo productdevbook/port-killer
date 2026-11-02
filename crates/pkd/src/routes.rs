@@ -302,7 +302,15 @@ async fn supervise(
                 return;
             }
         };
-        daemon.routes.update(&id, |r| r.pid = child.id());
+        let pid = child.id();
+        if let Some(pid) = pid {
+            daemon
+                .helpers
+                .lock()
+                .unwrap()
+                .insert(pid, (spec.local_port, u64::MAX));
+        }
+        daemon.routes.update(&id, |r| r.pid = pid);
 
         let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
         let mut err = BufReader::new(child.stderr.take().unwrap()).lines();
@@ -342,6 +350,12 @@ async fn supervise(
         };
 
         let Some(daemon) = weak.upgrade() else { return };
+        if let Some(pid) = pid {
+            let mut helpers = daemon.helpers.lock().unwrap();
+            if let Some(h) = helpers.get_mut(&pid) {
+                h.1 = now_ms();
+            }
+        }
         if let Some(reason) = stopped {
             let _ = child.kill().await;
             daemon.routes.update(&id, |r| {
