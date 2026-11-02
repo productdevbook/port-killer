@@ -38,18 +38,37 @@ struct Args {
     /// Settings file
     #[arg(long, env = "PORTKILLER_CONFIG")]
     config: Option<PathBuf>,
+
+    /// Append logs to this file instead of stderr (login items without a
+    /// console use it)
+    #[arg(long)]
+    log_file: Option<PathBuf>,
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    tracing_subscriber::fmt()
+    let args = Args::parse();
+    let logs = tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("PK_LOG").unwrap_or_else(|_| EnvFilter::new("info")),
         )
-        .with_target(false)
-        .init();
+        .with_target(false);
+    match &args.log_file {
+        Some(path) => {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)?;
+            logs.with_ansi(false)
+                .with_writer(std::sync::Mutex::new(file))
+                .init();
+        }
+        None => logs.init(),
+    }
 
-    let args = Args::parse();
     let endpoint = match args.socket {
         Some(s) if cfg!(windows) => Endpoint::Pipe(s),
         Some(s) => Endpoint::Path(s.into()),

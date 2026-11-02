@@ -27,7 +27,8 @@ Designs for everything below are on the v4 Design canvas.
 
 - [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
 - [ ] Shells call the same install on first run (macOS app: SMAppService instead of a raw plist)
-- [ ] Windows: the logon task does not restart a crashed `pkd` (needs a task XML with restart settings), and release `pkd.exe` has no log file when started by the task
+- [x] Windows: the logon task is registered from XML (no 72 h run limit, logs to `%LOCALAPPDATA%\PortKiller\pkd.log` via `pkd --log-file`)
+- [ ] Windows: a crashed `pkd` is not restarted. Task Scheduler's RestartOnFailure only covers launch failures; a repeating trigger would also undo `pk daemon stop`. Options: a tiny supervisor mode in `pkd`, or a real Windows service with the privileged helper
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
 - [ ] Machines: SSH remotes, agentless (run `pk ls --json` over ssh) and with `pkd` installed (forward the socket)
 - [ ] Per-port traffic bytes (see above), feeding the detail page and compare

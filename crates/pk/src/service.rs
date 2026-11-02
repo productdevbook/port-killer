@@ -198,12 +198,63 @@ mod platform {
 mod platform {
     use super::*;
 
-    pub fn install(pkd: &Path, _log: &Path) -> Result<()> {
-        run(Command::new("schtasks")
-            .args(["/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED", "/TN"])
-            .arg(task_name())
-            .arg("/TR")
-            .arg(format!("\"{}\"", pkd.display())))?;
+    fn xml(s: &str) -> String {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+    }
+
+    /// `schtasks /Create` flags cannot set restart-on-failure or lift the
+    /// 72-hour run limit, so the task is registered from XML
+    fn task_xml(pkd: &Path, log: &Path) -> String {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>PortKiller daemon</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{cmd}</Command><Arguments>--log-file "{log}"</Arguments></Exec></Actions>
+</Task>
+"#,
+            user = xml(&whoami()),
+            cmd = xml(&pkd.display().to_string()),
+            log = xml(&log.display().to_string()),
+        )
+    }
+
+    /// `DOMAIN\user` as Windows resolves it; USERDOMAIN reads WORKGROUP for
+    /// local accounts in SSH sessions
+    fn whoami() -> String {
+        Command::new("whoami")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| std::env::var("USERNAME").unwrap_or_default())
+    }
+
+    pub fn install(pkd: &Path, log: &Path) -> Result<()> {
+        // schtasks wants the XML as UTF-16 with a BOM
+        let file = log.with_file_name("pkd-task.xml");
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in task_xml(pkd, log).encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        std::fs::write(&file, bytes)?;
+        let created = run(Command::new("schtasks")
+            .args(["/Create", "/F", "/TN", &task_name(), "/XML"])
+            .arg(&file));
+        let _ = std::fs::remove_file(&file);
+        created?;
         run(Command::new("schtasks").args(["/Run", "/TN", &task_name()]))
     }
 
