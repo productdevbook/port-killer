@@ -205,8 +205,9 @@ mod platform {
             .replace('"', "&quot;")
     }
 
-    /// `schtasks /Create` flags cannot set restart-on-failure or lift the
-    /// 72-hour run limit, so the task is registered from XML
+    /// `schtasks /Create` flags cannot lift the 72-hour run limit, so the
+    /// task is registered from XML. Task Scheduler only restarts tasks that
+    /// fail to launch, so `pkd --supervise` restarts crashes itself.
     fn task_xml(pkd: &Path, log: &Path) -> String {
         format!(
             r#"<?xml version="1.0" encoding="UTF-16"?>
@@ -219,10 +220,9 @@ mod platform {
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>
     <Priority>7</Priority>
   </Settings>
-  <Actions Context="Author"><Exec><Command>{cmd}</Command><Arguments>--log-file "{log}"</Arguments></Exec></Actions>
+  <Actions Context="Author"><Exec><Command>{cmd}</Command><Arguments>--supervise --log-file "{log}"</Arguments></Exec></Actions>
 </Task>
 "#,
             user = xml(&whoami()),

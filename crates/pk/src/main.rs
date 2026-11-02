@@ -1070,6 +1070,10 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
             )
         }
         DaemonAction::Uninstall => {
+            // A clean shutdown first, so a supervising parent exits with it
+            if let Some(mut c) = try_daemon().await? {
+                let _: Result<bool, _> = c.call(m::DAEMON_SHUTDOWN, Value::Null).await;
+            }
             if service::uninstall()? {
                 println!("removed the {}; pkd stopped", service::describe());
             } else {

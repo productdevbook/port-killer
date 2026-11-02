@@ -44,11 +44,54 @@ struct Args {
     /// console use it)
     #[arg(long)]
     log_file: Option<PathBuf>,
+
+    /// Run pkd as a child and restart it when it crashes; a clean exit
+    /// (`pk daemon stop`) ends both. For service managers that cannot
+    /// restart on failure themselves (Task Scheduler)
+    #[arg(long)]
+    supervise: bool,
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     let args = Args::parse();
+    if args.supervise {
+        return supervise();
+    }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run(args))
+}
+
+/// Restart with backoff after a crash; give up after five crashes in a row
+/// that each lasted under a minute
+fn supervise() -> Result<()> {
+    let exe = std::env::current_exe()?;
+    let args: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|a| a != "--supervise")
+        .collect();
+    let mut quick_crashes = 0u32;
+    loop {
+        let started = std::time::Instant::now();
+        let status = std::process::Command::new(&exe).args(&args).status()?;
+        if status.success() {
+            return Ok(());
+        }
+        if started.elapsed() < std::time::Duration::from_secs(60) {
+            quick_crashes += 1;
+            anyhow::ensure!(
+                quick_crashes < 5,
+                "pkd keeps crashing ({status}); giving up"
+            );
+        } else {
+            quick_crashes = 0;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2u64.pow(quick_crashes)));
+    }
+}
+
+async fn run(args: Args) -> Result<()> {
     let logs = tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("PK_LOG").unwrap_or_else(|_| EnvFilter::new("info")),
