@@ -111,26 +111,10 @@ pub fn uptime(started_at_s: u64) -> String {
 
 /// Local wall-clock `HH:MM` for a unix ms timestamp
 pub fn clock(ms: u64) -> String {
-    let secs = (ms / 1_000) as i64 + local_offset_s();
-    format!("{:02}:{:02}", secs / 3_600 % 24, secs / 60 % 60)
-}
-
-fn local_offset_s() -> i64 {
-    // The CLI avoids a timezone database; `date +%z` is everywhere we run
-    static OFFSET: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
-    *OFFSET.get_or_init(|| {
-        let out = std::process::Command::new("date").arg("+%z").output();
-        let text = out
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .unwrap_or_default();
-        let (sign, rest) = match text.strip_prefix('-') {
-            Some(r) => (-1, r),
-            None => (1, text.trim_start_matches('+')),
-        };
-        let h: i64 = rest.get(..2).and_then(|s| s.parse().ok()).unwrap_or(0);
-        let m: i64 = rest.get(2..4).and_then(|s| s.parse().ok()).unwrap_or(0);
-        sign * (h * 3_600 + m * 60)
-    })
+    let tz = jiff::tz::TimeZone::system();
+    jiff::Timestamp::from_millisecond(ms as i64)
+        .map(|t| t.to_zoned(tz).strftime("%H:%M").to_string())
+        .unwrap_or_else(|_| "—".into())
 }
 
 /// Parse `90s`, `6m`, `2h`, `1d`, or a bare number of seconds

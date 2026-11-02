@@ -16,7 +16,7 @@ Designs for everything below are on the v4 Design canvas.
 
 - [ ] Event noise: processes that open and close random high ports (seen with bun) flood the activity log. Debounce, or ignore ephemeral-range ports that live shorter than one scan
 - [ ] `connections` is a point-in-time count; short-lived HTTP connections are missed. Needs per-port traffic (nettop on macOS, eBPF on Linux, ETW on Windows)
-- [ ] `pk` prints clock times in UTC on Windows (`date +%z` fallback)
+- [x] `pk` printed clock times in UTC on Windows (`date +%z` fallback); now uses the system time zone via `jiff`, DST-correct
 - [ ] Sockets of other users and root show `pid: None` — needs the privileged helper
 - [ ] `ports.list` hides `ProcessType::System` by name heuristics only
 

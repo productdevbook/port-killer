@@ -23,6 +23,7 @@ portkiller-store = { path = "crates/portkiller-store" }
 anyhow = "1"
 clap = { version = "4.6", features = ["derive", "env"] }
 directories = "6"
+jiff = "0.2"
 interprocess = { version = "2.4", features = ["tokio"] }
 netstat2 = "0.11"
 rusqlite = { version = "0.37", features = ["bundled"] }
