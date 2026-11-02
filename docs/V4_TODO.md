@@ -9,7 +9,9 @@ Designs for everything below are on the v4 Design canvas.
 - [x] `pkd` on Windows: clippy, all tests and the daemon/CLI smoke test (named pipe, list, compare, kill, free, events) pass on Windows 11 ARM64 (UTM VM)
 - [x] Windows: SERVICE column showed the parent (`wininit.exe`) for system services like `sshd.exe`; system supervisors no longer absorb their children
 - [x] Linux: clippy, all tests and the daemon/CLI smoke test pass on Ubuntu 26.04 ARM64 (UTM VM). Root-owned sockets show `pid: None` as expected
-- [ ] Routes against the real tools: `cloudflared` quick and named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
+- [x] Cloudflare quick tunnel against the real `cloudflared` 2026.10.7 (Linux VM): expose, unexpose, cleanup on daemon stop. The URL is printed ~20 s before its DNS exists and an early click poisons the OS resolver cache, so quick routes now stay `starting` until the URL answers (probed through DoH)
+- [ ] `cloudflared`'s own metrics port (`:20241`) shows up as an `opened` event; hide listeners owned by route processes
+- [ ] Routes against the real tools: `cloudflared` named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
 - [x] Automations end to end (Linux VM): `opened` + port range → `exec` (PK_PORT/PK_PID/PK_EVENT) and webhook; `every 1` + `idle_for 1` stopped only the idle port after ~2 min, the busy one stayed; a failing `exec` is logged as `failed: … exit status: 3`
 - [x] Automations: the `process` condition saw the raw process name on `opened`/`closed` (`python3`) but the service name on `every` (`http.server`); it now matches either
 

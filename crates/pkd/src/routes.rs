@@ -323,10 +323,17 @@ async fn supervise(
                 went_live = true;
                 attempt = 0;
                 if let Some(d) = weak.upgrade() {
-                    d.routes.update(&id, |r| {
-                        r.state = RouteState::Live;
-                        r.address = Some(addr);
-                    });
+                    if matches!(spec.kind, RouteKind::CloudflareQuick) {
+                        // The URL is printed before its DNS record exists;
+                        // stay `starting` until it answers
+                        d.routes.update(&id, |r| r.address = Some(addr.clone()));
+                        tokio::spawn(mark_live_when_reachable(weak.clone(), id.clone(), addr));
+                    } else {
+                        d.routes.update(&id, |r| {
+                            r.state = RouteState::Live;
+                            r.address = Some(addr);
+                        });
+                    }
                 }
             }
             if !line.trim().is_empty() {
@@ -377,6 +384,43 @@ async fn supervise(
             }
         }
     }
+}
+
+const REACHABLE_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Poll a fresh public URL until it answers, resolving through DNS-over-HTTPS
+/// so an early NXDOMAIN is not cached by the system resolver the user's
+/// browser relies on. Gives up quietly and marks the route live anyway.
+async fn mark_live_when_reachable(weak: Weak<Daemon>, id: String, url: String) {
+    let deadline = tokio::time::Instant::now() + REACHABLE_TIMEOUT;
+    while tokio::time::Instant::now() < deadline {
+        if answers(&url).await {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    if let Some(d) = weak.upgrade() {
+        d.routes.update(&id, |r| {
+            if matches!(
+                r.state,
+                RouteState::Starting | RouteState::Reconnecting { .. }
+            ) {
+                r.state = RouteState::Live;
+            }
+        });
+    }
+}
+
+/// Any HTTP response counts, even an error page from the local app
+async fn answers(url: &str) -> bool {
+    let out = Command::new("curl")
+        .args(["-s", "-m", "5", "-w", "%{http_code}", "-o"])
+        .arg(if cfg!(windows) { "NUL" } else { "/dev/null" })
+        .args(["--doh-url", "https://cloudflare-dns.com/dns-query", url])
+        .stdin(Stdio::null())
+        .output()
+        .await;
+    out.is_ok_and(|o| o.stdout.first().is_some_and(|c| *c != b'0'))
 }
 
 /// `tailscale serve/funnel --bg` configures tailscaled and returns; there is
