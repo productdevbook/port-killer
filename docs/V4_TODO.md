@@ -25,7 +25,9 @@ Designs for everything below are on the v4 Design canvas.
 
 ## Daemon
 
-- [ ] Run at login: launchd agent (macOS), systemd user unit (Linux), Task Scheduler / service (Windows), installed by the shells and `pk daemon install`
+- [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
+- [ ] Shells call the same install on first run (macOS app: SMAppService instead of a raw plist)
+- [ ] Windows: the logon task does not restart a crashed `pkd` (needs a task XML with restart settings), and release `pkd.exe` has no log file when started by the task
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
 - [ ] Machines: SSH remotes, agentless (run `pk ls --json` over ssh) and with `pkd` installed (forward the socket)
 - [ ] Per-port traffic bytes (see above), feeding the detail page and compare
@@ -38,7 +40,8 @@ Designs for everything below are on the v4 Design canvas.
 ## CLI
 
 - [ ] `pk ui` (TUI)
-- [ ] `pk daemon install / uninstall` (login item)
+- [x] `pk daemon install / uninstall` (login item)
+- [x] `pk … | head` panicked on the closed pipe; SIGPIPE is back to default
 - [ ] Shell completions (zsh, bash, fish) via `clap_complete`
 - [ ] `pk compare` live table while sampling (today: progress line, table at the end)
 - [ ] Install paths: Homebrew formula, `cargo install`, release binaries

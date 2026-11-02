@@ -3,6 +3,11 @@
 //! Owns the truth about this machine's ports. Shells, the `pk` CLI and
 //! extensions are clients; see `portkiller-proto` for the protocol.
 
+// Release builds run without a console window when Task Scheduler starts
+// them at logon; `pk daemon start` still captures output through redirected
+// handles
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod compare;
 mod config;
 mod daemon;

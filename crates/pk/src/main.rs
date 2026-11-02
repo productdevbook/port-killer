@@ -5,6 +5,7 @@
 
 mod fmt;
 mod local;
+mod service;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -147,10 +148,15 @@ enum DaemonAction {
     Status,
     Start,
     Stop,
+    /// Start pkd at login (launchd, systemd --user, Task Scheduler)
+    Install,
+    /// Remove the login item and stop pkd
+    Uninstall,
 }
 
 #[tokio::main]
 async fn main() {
+    restore_sigpipe();
     let cli = Cli::parse();
     if let Err(e) = run(cli).await {
         eprintln!("{} {e:#}", coral("pk:"));
@@ -904,6 +910,12 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
                 println!("  {}", muted(&format!("socket {}", s.endpoint)));
                 println!("  {}", muted(&format!("history {}", s.database)));
                 println!("  {}", muted(&format!("config {}", s.config)));
+                if service::is_installed() {
+                    println!(
+                        "  {}",
+                        muted(&format!("starts at login ({})", service::describe()))
+                    );
+                }
                 Ok(())
             }
             None => {
@@ -947,6 +959,42 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
                 log_dir.join("pkd.log").display()
             )
         }
+        DaemonAction::Install => {
+            let exe = pkd_path().context("cannot find the `pkd` binary next to pk or on PATH")?;
+            // Hand a manually started daemon over to the service manager
+            if let Some(mut c) = try_daemon().await? {
+                let _: bool = c.call(m::DAEMON_SHUTDOWN, Value::Null).await?;
+                for _ in 0..30 {
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    if try_daemon().await?.is_none() {
+                        break;
+                    }
+                }
+            }
+            let log_dir = portkiller_proto::endpoint::state_dir();
+            std::fs::create_dir_all(&log_dir)?;
+            service::install(&exe, &log_dir.join("pkd.log"))?;
+            for _ in 0..50 {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                if try_daemon().await?.is_some() {
+                    println!("pkd installed as a {} and running", service::describe());
+                    return Ok(());
+                }
+            }
+            bail!(
+                "installed as a {}, but pkd did not come up; see {}",
+                service::describe(),
+                log_dir.join("pkd.log").display()
+            )
+        }
+        DaemonAction::Uninstall => {
+            if service::uninstall()? {
+                println!("removed the {}; pkd stopped", service::describe());
+            } else {
+                println!("pkd is not installed as a login item");
+            }
+            Ok(())
+        }
         DaemonAction::Stop => match try_daemon().await? {
             Some(mut c) => {
                 let _: bool = c.call(m::DAEMON_SHUTDOWN, Value::Null).await?;
@@ -958,6 +1006,23 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
                 Ok(())
             }
         },
+    }
+}
+
+/// Rust ignores SIGPIPE, so `pk ls | head` panics on the closed pipe. A CLI
+/// should just exit quietly like every other filter.
+fn restore_sigpipe() {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            fn signal(signum: i32, handler: usize) -> usize;
+        }
+        const SIGPIPE: i32 = 13;
+        const SIG_DFL: usize = 0;
+        // SAFETY: called once at startup before any threads write to stdout
+        unsafe {
+            signal(SIGPIPE, SIG_DFL);
+        }
     }
 }
 
