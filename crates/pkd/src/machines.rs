@@ -7,6 +7,8 @@
 use crate::daemon::Daemon;
 use portkiller_core::{Inventory, now_ms};
 use portkiller_proto::{Machine, MachineStatus, remote};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::process::Command;
 
@@ -40,9 +42,11 @@ async fn look(machine: Machine) -> MachineStatus {
 }
 
 async fn inventory(target: &str) -> anyhow::Result<Inventory> {
+    let shell = shell(target).await?;
     let out = Command::new("ssh")
         .args(remote::ssh_args(
             target,
+            shell,
             &["services".into(), "--json".into()],
             false,
         ))
@@ -61,4 +65,26 @@ async fn inventory(target: &str) -> anyhow::Result<Inventory> {
         );
     }
     Ok(serde_json::from_slice(&out.stdout)?)
+}
+
+/// Which shell the remote runs commands in, probed once per target
+async fn shell(target: &str) -> anyhow::Result<remote::Shell> {
+    static KNOWN: Mutex<BTreeMap<String, remote::Shell>> = Mutex::new(BTreeMap::new());
+    if let Some(s) = KNOWN.lock().unwrap().get(target) {
+        return Ok(*s);
+    }
+    let out = Command::new("ssh")
+        .args(remote::probe_args(target))
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .output()
+        .await?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let last = err.lines().rev().find(|l| !l.trim().is_empty());
+        anyhow::bail!("{}", last.map(str::trim).unwrap_or("ssh failed"));
+    }
+    let shell = remote::Shell::from_probe(&String::from_utf8_lossy(&out.stdout));
+    KNOWN.lock().unwrap().insert(target.to_string(), shell);
+    Ok(shell)
 }

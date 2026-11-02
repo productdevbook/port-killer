@@ -165,7 +165,10 @@ enum DaemonAction {
 #[tokio::main]
 async fn main() {
     restore_sigpipe();
-    let cli = Cli::parse();
+    let cli = match remote_argv() {
+        Some(args) => Cli::parse_from(std::iter::once("pk".to_string()).chain(args)),
+        None => Cli::parse(),
+    };
     if let Err(e) = run(cli).await {
         eprintln!("{} {e:#}", coral("pk:"));
         std::process::exit(1);
@@ -1095,6 +1098,25 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
     }
 }
 
+/// `pk --remote-argv <token>`: arguments sent by `pk --host` or `pkd`
+/// from another machine, see `portkiller_proto::remote`
+fn remote_argv() -> Option<Vec<String>> {
+    let mut args = std::env::args().skip(1);
+    if args.next()? != portkiller_proto::remote::ARGV_FLAG {
+        return None;
+    }
+    match args
+        .next()
+        .and_then(|t| portkiller_proto::remote::decode_argv(&t))
+    {
+        Some(a) => Some(a),
+        None => {
+            eprintln!("pk: bad {}", portkiller_proto::remote::ARGV_FLAG);
+            std::process::exit(2);
+        }
+    }
+}
+
 /// Re-run this exact command on `host` with the local terminal attached
 fn on_host(host: &str) -> Result<()> {
     let mut args = Vec::new();
@@ -1106,9 +1128,20 @@ fn on_host(host: &str) -> Result<()> {
             args.push(a);
         }
     }
+    use portkiller_proto::remote;
+    let probe = std::process::Command::new("ssh")
+        .args(remote::probe_args(host))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .context("cannot run ssh")?;
+    if !probe.status.success() {
+        eprint!("{}", String::from_utf8_lossy(&probe.stderr));
+        std::process::exit(probe.status.code().unwrap_or(255));
+    }
+    let shell = remote::Shell::from_probe(&String::from_utf8_lossy(&probe.stdout));
     let tty = std::io::IsTerminal::is_terminal(&std::io::stdout());
     let status = std::process::Command::new("ssh")
-        .args(portkiller_proto::remote::ssh_args(host, &args, tty))
+        .args(remote::ssh_args(host, shell, &args, tty))
         .status()
         .context("cannot run ssh")?;
     std::process::exit(status.code().unwrap_or(1));
@@ -1130,9 +1163,14 @@ async fn machines(json: bool) -> Result<()> {
     for mch in &list {
         let (services, ports, status) = match (&mch.inventory, &mch.error) {
             (Some(inv), _) => (
-                inv.services.len().to_string(),
                 inv.services
                     .iter()
+                    .filter(|s| s.process_type != portkiller_core::ProcessType::System)
+                    .count()
+                    .to_string(),
+                inv.services
+                    .iter()
+                    .filter(|s| s.process_type != portkiller_core::ProcessType::System)
                     .flat_map(|s| s.ports.iter().map(|p| format!(":{p}")))
                     .take(6)
                     .collect::<Vec<_>>()

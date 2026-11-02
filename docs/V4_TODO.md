@@ -31,7 +31,8 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Windows: a crashed `pkd` was not restarted (Task Scheduler only retries launch failures). The task now runs `pkd --supervise`, which restarts the daemon on a non-zero exit with backoff and exits with it on `pk daemon stop`. Verified: kill → back in ~3 s, stop stays stopped, uninstall leaves no process
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
 - [x] Machines, agentless: `[[machines]]` in config.toml, `machines.list` runs `pk services --json` on each over SSH in parallel (15 s timeout, errors per machine); `pk machines` table; `pk --host <ssh> <any command>` runs it there with the terminal attached. Verified on the Linux VM (reachable + unreachable host, remote `ls` and `free`)
-- [ ] Machines: Windows remotes (OpenSSH there defaults to PowerShell/cmd; the PATH prefix is POSIX), and remotes with `pkd` installed (forward the socket for live events)
+- [x] Machines: Windows remotes. One probe (`echo %OS% $env:OS`) tells sh, cmd and PowerShell apart; arguments travel as one hex token (`pk --remote-argv`) so no shell, and not PowerShell 5.1's native-argument mangling, re-parses them. Verified Linux → Windows (PowerShell and cmd) and → Linux with quotes, `%` and `$` in the arguments
+- [ ] Machines: remotes with `pkd` installed (forward the socket for live events instead of polling)
 - [ ] Per-port traffic bytes (see above), feeding the detail page and compare
 - [x] Clash events from `pk free`: `KillParams.clash_for` logs `:3000 was taken; freed it for `pnpm dev`` next to the kill (nothing when the port was already free)
 - [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)
