@@ -3,6 +3,8 @@ The GTK4 / libadwaita window on pkd: Services (by project), Ports, Routes
 and Activity, kept current by pkd's pushed events. Every pkd call runs on
 a worker thread; results come back to GTK with GLib.idle_add.
 """
+import json
+import subprocess
 import sys
 import threading
 
@@ -23,7 +25,7 @@ def in_background(work, done):
     def run():
         try:
             result = work()
-        except pkd.PkdError as e:
+        except (pkd.PkdError, OSError, subprocess.SubprocessError) as e:
             result = e
         GLib.idle_add(lambda: done(result) and False)
     threading.Thread(target=run, daemon=True).start()
@@ -89,6 +91,12 @@ class Window(Adw.ApplicationWindow):
         expose = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Expose a port")
         expose.connect("clicked", lambda _b: self.expose_dialog())
         header.pack_end(expose)
+        menu = Gio.Menu()
+        menu.append("Privileged Helper…", "win.helper")
+        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
+        helper = Gio.SimpleAction.new("helper", None)
+        helper.connect("activate", lambda *_: self.helper_dialog())
+        self.add_action(helper)
         view.add_top_bar(header)
 
         self.banner = Adw.Banner(title="PortKiller's daemon is not running", button_label="Start It")
@@ -272,6 +280,64 @@ class Window(Adw.ApplicationWindow):
                           lambda r: (self.toast(f"Could not expose: {r}" if isinstance(r, Exception) else f"Starting :{text}"), self.reload()))
         dialog.connect("response", on_response)
         dialog.present(self)
+
+    def helper_dialog(self):
+        """
+        The root helper names the owners of root's and other users' ports
+        and spots servers that fail because their port is taken. Installing
+        it goes through pkexec (a polkit password prompt).
+        """
+        pk = pkd.bundled_pk()
+        if pk is None:
+            self.toast("pk is not installed")
+            return
+
+        def status():
+            try:
+                out = subprocess.run([pk, "helper", "status", "--json"], capture_output=True, text=True, timeout=10)
+                return json.loads(out.stdout).get("installed", False)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                return False
+
+        def show(installed):
+            dialog = Adw.AlertDialog(
+                heading="Privileged Helper",
+                body=("Installed. pkd sees who owns every port and which servers fail because their port is taken."
+                      if installed else
+                      "A small root service that tells pkd who owns root's and other users' ports, and which "
+                      "servers fail because their port is taken. It only reads; installing asks for your password."),
+            )
+            dialog.add_response("cancel", "Close")
+            action = "remove" if installed else "install"
+            dialog.add_response(action, "Remove" if installed else "Install")
+            dialog.set_response_appearance(
+                action, Adw.ResponseAppearance.DESTRUCTIVE if installed else Adw.ResponseAppearance.SUGGESTED)
+            dialog.connect("response", lambda _d, r: r == action and self.run_helper(pk, installed))
+            dialog.present(self)
+        in_background(status, show)
+
+    def run_helper(self, pk, installed):
+        def work():
+            # Root can't read inside a user's AppImage mount: copy out first
+            stable = pkd.stable_copy(pk)
+            verb = "uninstall" if installed else "install"
+            done = subprocess.run(["pkexec", stable, "helper", verb], capture_output=True, text=True, timeout=120)
+            return done.returncode, (done.stderr or done.stdout).strip()
+
+        def done(result):
+            if isinstance(result, Exception):
+                self.toast(str(result))
+                return
+            code, text = result
+            # 126/127: the password prompt was dismissed
+            if code in (126, 127):
+                self.toast("Cancelled")
+            elif code != 0:
+                self.toast(text.splitlines()[-1] if text else "The helper could not be changed")
+            else:
+                self.toast("Helper removed" if installed else "Helper installed")
+                self.reload()
+        in_background(work, done)
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))
