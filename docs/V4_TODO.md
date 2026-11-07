@@ -11,7 +11,8 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Linux: clippy, all tests and the daemon/CLI smoke test pass on Ubuntu 26.04 ARM64 (UTM VM). Root-owned sockets show `pid: None` as expected
 - [x] Cloudflare quick tunnel against the real `cloudflared` 2026.10.7 (Linux VM): expose, unexpose, cleanup on daemon stop. The URL is printed ~20 s before its DNS exists and an early click poisons the OS resolver cache, so quick routes now stay `starting` until the URL answers (probed through DoH)
 - [x] `cloudflared`'s own metrics port (`:20241`) showed up as an `opened` event; side ports of route processes are now left out of the activity log
-- [ ] Routes against the real tools: `cloudflared` named, `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it), `kubectl port-forward` reconnect
+- [x] `kubectl port-forward` reconnect against a real cluster (a throwaway kind cluster): `pk forward svc/web 18080:80`, pod deleted, route went `reconnecting` and served again in ~6 s; `pk unexpose` leaves no kubectl behind
+- [ ] Routes against the real tools that need the user's accounts: `cloudflared` named (a Cloudflare tunnel), `tailscale serve/funnel --bg` (and that `--https=443 off` undoes it; changes the user's tailnet config)
 - [x] Automations end to end (Linux VM): `opened` + port range → `exec` (PK_PORT/PK_PID/PK_EVENT) and webhook; `every 1` + `idle_for 1` stopped only the idle port after ~2 min, the busy one stayed; a failing `exec` is logged as `failed: … exit status: 3`
 - [x] Automations: the `process` condition saw the raw process name on `opened`/`closed` (`python3`) but the service name on `every` (`http.server`); it now matches either
 
