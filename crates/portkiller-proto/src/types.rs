@@ -205,6 +205,7 @@ pub enum Topic {
     Inventory,
     Routes,
     Alerts,
+    Machines,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -426,6 +427,10 @@ pub struct MachineStatus {
     pub checked_at: u64,
     pub inventory: Option<portkiller_core::Inventory>,
     pub error: Option<String>,
+    /// Kept up to date through the remote's own `pkd` (`pk bridge`)
+    /// rather than looked up on each call
+    #[serde(default)]
+    pub live: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

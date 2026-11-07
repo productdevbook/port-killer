@@ -145,6 +145,10 @@ enum Command {
     Machines,
     /// Automations
     Rules,
+    /// Relay stdin/stdout to the local pkd, so another machine's pkd can
+    /// reach this one over `ssh <host> pk bridge`
+    #[command(hide = true)]
+    Bridge,
     /// Print a shell completion script: `pk completions zsh > _pk`
     Completions { shell: clap_complete::Shell },
     /// Manage the daemon
@@ -294,6 +298,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Machines => machines(json).await,
         Command::Ui => ui::run().await,
+        Command::Bridge => bridge().await,
         Command::Migrate { from, dry_run } => migrate_cmd(from, dry_run, json).await,
         Command::Rules => {
             let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
@@ -1013,6 +1018,20 @@ fn keep_std_handles_private() {
     }
 }
 
+// ---- bridge ---------------------------------------------------------------
+
+async fn bridge() -> Result<()> {
+    portkiller_proto::client::relay(
+        &portkiller_proto::endpoint::Endpoint::default_for_user(),
+        tokio::io::stdin(),
+        tokio::io::stdout(),
+    )
+    .await?;
+    // tokio reads stdin on a blocking thread that runtime shutdown would
+    // wait on forever; the relay is done, so leave now
+    std::process::exit(0)
+}
+
 // ---- v3 migration ----------------------------------------------------------
 
 async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool) -> Result<()> {
@@ -1355,7 +1374,11 @@ async fn machines(json: bool) -> Result<()> {
                     .take(6)
                     .collect::<Vec<_>>()
                     .join(" "),
-                "ok".to_string(),
+                if mch.live {
+                    "live".to_string()
+                } else {
+                    "ok".to_string()
+                },
             ),
             (None, e) => ("—".into(), String::new(), e.clone().unwrap_or_default()),
         };

@@ -32,6 +32,8 @@ pub struct Daemon {
     pub scan: Mutex<ScanState>,
     pub store: Mutex<Store>,
     pub routes: RouteManager,
+    /// Live inventories of machines that run their own pkd
+    pub machines: crate::machines::Links,
 
     /// Fan-out to subscribed clients
     pub bus: broadcast::Sender<Notification>,
@@ -74,6 +76,7 @@ impl Daemon {
             }),
             store: Mutex::new(store),
             routes: RouteManager::new(weak.clone()),
+            machines: Default::default(),
             bus,
             wake: Notify::new(),
             watched: Mutex::new(HashMap::new()),

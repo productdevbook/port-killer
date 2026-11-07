@@ -71,6 +71,11 @@ fn base(target: &str) -> Vec<String> {
         // Banners and key-exchange warnings would mix into pk's output
         "-o".into(),
         "LogLevel=ERROR".into(),
+        // Long-lived bridges notice a dead network instead of hanging
+        "-o".into(),
+        "ServerAliveInterval=15".into(),
+        "-o".into(),
+        "ServerAliveCountMax=3".into(),
         target.to_string(),
     ]
 }

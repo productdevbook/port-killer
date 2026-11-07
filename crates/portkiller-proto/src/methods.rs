@@ -68,4 +68,7 @@ pub mod notify {
     pub const ROUTE: &str = "route";
     /// params: [`Alert`](crate::Alert), for the shell to show as an OS notification
     pub const ALERT: &str = "alert";
+    /// params: [`MachineStatus`](crate::MachineStatus), when a linked
+    /// machine's inventory changes
+    pub const MACHINE: &str = "machine";
 }

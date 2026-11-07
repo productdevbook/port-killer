@@ -142,6 +142,7 @@ async fn forward(
             notify::INVENTORY => Topic::Inventory,
             notify::ROUTE => Topic::Routes,
             notify::ALERT => Topic::Alerts,
+            notify::MACHINE => Topic::Machines,
             _ => continue,
         };
         if topics.contains(&topic) && tx.send(encode(&n)).await.is_err() {

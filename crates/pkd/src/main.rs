@@ -147,6 +147,7 @@ async fn run(args: Args) -> Result<()> {
 
     let scan = tokio::spawn(scanloop::run(daemon.clone()));
     let rules = tokio::spawn(rules::run(daemon.clone()));
+    let links = tokio::spawn(machines::run(daemon.clone()));
     let serve = tokio::spawn(server::serve(daemon.clone(), listener));
 
     tokio::select! {
@@ -155,7 +156,7 @@ async fn run(args: Args) -> Result<()> {
     }
     daemon.shutdown.notify_waiters();
     daemon.routes.shutdown().await;
-    let _ = tokio::join!(scan, rules, serve);
+    let _ = tokio::join!(scan, rules, serve, links);
     if let Endpoint::Path(path) = &endpoint {
         let _ = std::fs::remove_file(path);
     }

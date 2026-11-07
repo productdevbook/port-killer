@@ -7,7 +7,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::collections::VecDeque;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, ReadHalf, WriteHalf};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+
+type Reader = BufReader<Box<dyn AsyncRead + Send + Unpin>>;
+type Writer = Box<dyn AsyncWrite + Send + Unpin>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
@@ -28,16 +31,69 @@ pub enum ClientError {
 }
 
 pub struct Client {
-    reader: BufReader<ReadHalf<Stream>>,
-    writer: WriteHalf<Stream>,
+    reader: Reader,
+    writer: Writer,
     next_id: u64,
     /// Notifications that arrived while waiting for a response
     backlog: VecDeque<Notification>,
 }
 
+/// Relay a byte stream to the local daemon and back until either side
+/// closes: `pk bridge`, which another machine reaches over ssh. Once
+/// `input` ends, replies still in flight get a moment to come back.
+pub async fn relay(
+    endpoint: &Endpoint,
+    mut input: impl AsyncRead + Unpin,
+    mut output: impl AsyncWrite + Unpin,
+) -> Result<(), ClientError> {
+    // Both directions through `&Stream`: with `tokio::io::split` halves the
+    // relay on Windows never noticed the daemon going away
+    let stream = Client::connect_raw(endpoint).await?;
+    let (mut from_pkd, mut to_pkd) = (&stream, &stream);
+    let up = async {
+        tokio::io::copy(&mut input, &mut to_pkd).await?;
+        let _ = to_pkd.flush().await;
+        Ok::<_, std::io::Error>(())
+    };
+    let down = async {
+        tokio::io::copy(&mut from_pkd, &mut output).await?;
+        output.flush().await
+    };
+    tokio::pin!(up, down);
+    tokio::select! {
+        r = &mut down => r?,
+        r = &mut up => {
+            r?;
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(2), &mut down).await;
+        }
+    }
+    Ok(())
+}
+
 impl Client {
     pub async fn connect(endpoint: &Endpoint) -> Result<Self, ClientError> {
-        let stream = Stream::connect(endpoint.name()?).await.map_err(|e| {
+        let stream = Self::connect_raw(endpoint).await?;
+        let (reader, writer) = tokio::io::split(stream);
+        Ok(Self::over(reader, writer))
+    }
+
+    /// Speak the protocol over any byte stream, e.g. the stdio of
+    /// `ssh host pk bridge` to reach another machine's daemon
+    pub fn over(
+        reader: impl AsyncRead + Send + Unpin + 'static,
+        writer: impl AsyncWrite + Send + Unpin + 'static,
+    ) -> Self {
+        Self {
+            reader: BufReader::new(Box::new(reader)),
+            writer: Box::new(writer),
+            next_id: 1,
+            backlog: VecDeque::new(),
+        }
+    }
+
+    /// The raw local connection, for relaying it elsewhere (`pk bridge`)
+    pub async fn connect_raw(endpoint: &Endpoint) -> Result<Stream, ClientError> {
+        Stream::connect(endpoint.name()?).await.map_err(|e| {
             use std::io::ErrorKind::*;
             match e.kind() {
                 NotFound | ConnectionRefused | AddrNotAvailable => {
@@ -45,13 +101,6 @@ impl Client {
                 }
                 _ => ClientError::Io(e),
             }
-        })?;
-        let (reader, writer) = tokio::io::split(stream);
-        Ok(Self {
-            reader: BufReader::new(reader),
-            writer,
-            next_id: 1,
-            backlog: VecDeque::new(),
         })
     }
 
