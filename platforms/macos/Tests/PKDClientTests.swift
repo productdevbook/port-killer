@@ -270,6 +270,27 @@ struct DaemonTunnelTests {
         }
     }
 
+    @Test("Routes name their provider")
+    func providers() throws {
+        let kubectl = #"{"id": "route-4", "spec": {"via": "kubectl", "local_port": 8080, "namespace": "default", "resource": "svc/api", "remote_port": 80}, "direction": "inbound", "state": "live", "address": "localhost:8080", "started_at": 1, "pid": 3}"#
+        let route = try PKDClient.decoder.decode(PKDRoute.self, from: Data(kubectl.utf8))
+        #expect(route.provider == "kubectl svc/api:80")
+        #expect(route.isInbound)
+        let json = String(decoding: try JSONEncoder().encode(PKDRouteStart(via: "tailscale_serve", localPort: 3000)), as: UTF8.self)
+        #expect(json.contains(#""local_port":3000"#))
+    }
+
+    @Test("A missing provider is an error, not a crash", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    func missingProvider() throws {
+        let client = PKDClient(socketPath: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!)
+        do {
+            let _: PKDRoute = try client.call("routes.start", PKDRouteStart(via: "ngrok", localPort: 4199))
+            Issue.record("ngrok is not installed here; expected an error")
+        } catch let error as PKDError {
+            #expect(error.message.contains("ngrok"))
+        }
+    }
+
     @Test("A route from elsewhere shows up, and failing keeps its error")
     func followsRoutes() throws {
         let manager = TunnelManager(daemon: nil)
@@ -311,6 +332,10 @@ struct DaemonTunnelTests {
         await manager.stopLocalTunnels()
         #expect(manager.tunnelState(for: 4101) != nil)
 
+        // routes.stop answers with the route, as the Routes page reads it
+        let id = try #require(started.routeID)
+        let stopped: PKDRoute = try client.call("routes.stop", PKDRouteID(id: id))
+        #expect(!stopped.isActive)
         manager.stopTunnel(for: 4101)
         try await Task.sleep(for: .milliseconds(500))
         let routes: [PKDRoute] = try client.call("routes.list", [String: String]())
@@ -344,7 +369,9 @@ struct DaemonServicesTests {
 
     @Test("Service and project targets encode as pkd reads them")
     func targets() throws {
-        let json = String(decoding: try JSONEncoder().encode(PKDKillParams.service("pid:2")), as: UTF8.self)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(decoding: try encoder.encode(PKDKillParams.service("pid:2")), as: UTF8.self)
         #expect(json.contains(#""target":{"type":"service","value":"pid:2"}"#))
         let pid = String(decoding: try JSONEncoder().encode(PKDKillParams.pid(7, force: true)), as: UTF8.self)
         #expect(pid.contains(#""value":7"#))

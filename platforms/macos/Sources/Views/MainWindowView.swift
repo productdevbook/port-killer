@@ -72,7 +72,7 @@ struct MainWindowView: View {
 
     /// Pages that have something to show in the inspector pane
     private var hasInspector: Bool {
-        ![.settings, .sponsors, .services, .activity].contains(appState.selectedSidebarItem)
+        ![.settings, .sponsors, .routes, .services, .activity].contains(appState.selectedSidebarItem)
     }
 
     /// Persisted inspector visibility, forced hidden on pages without inspector content
@@ -106,6 +106,11 @@ struct MainWindowView: View {
         case .cloudflareTunnels:
             CloudflareTunnelsView()
                 .id("cloudflare-tunnels")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
+        case .routes:
+            RoutesView()
+                .id("routes")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
         case .services:

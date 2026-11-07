@@ -112,6 +112,8 @@ final class AppState {
     var daemonAvailable = false
     /// pkd's services, grouped by project
     var services = PKDInventory.empty
+    /// pkd's routes: tunnels out and forwards in, live and recent
+    var routes: [PKDRoute] = []
 
     /// ID of the currently selected port in the detail view
     var selectedPortID: String? = nil
@@ -195,7 +197,7 @@ final class AppState {
         var result: [PortInfo]
 
         switch selectedSidebarItem {
-        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .services, .activity:
+        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .activity:
             result = ports
         case .favorites:
             var activePorts = Set<Int>()
@@ -321,7 +323,10 @@ final class AppState {
                     Task { @MainActor in NotificationService.shared.notify(title: alert.title, body: alert.body) }
                 } else if method == "route" {
                     guard let params, let route = try? PKDClient.decoder.decode(PKDRoute.self, from: params) else { return }
-                    Task { @MainActor in self?.tunnelManager.apply(route) }
+                    Task { @MainActor in
+                        self?.tunnelManager.apply(route)
+                        await self?.refreshRoutes()
+                    }
                 } else if method == "subscribed" {
                     // (Re)connected: hand the app's automations over, then catch up
                     Task { @MainActor in
@@ -329,6 +334,7 @@ final class AppState {
                         await self?.refresh()
                         await self?.refreshActivity()
                         await self?.refreshServices()
+                        await self?.refreshRoutes()
                         await self?.tunnelManager.syncRoutes()
                     }
                 } else {

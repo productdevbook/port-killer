@@ -27,6 +27,9 @@ struct SidebarView: View {
             }
 
             Section("Networking") {
+                if appState.daemonAvailable {
+                    sidebarRow(.routes, count: appState.routes.filter(\.isActive).count)
+                }
                 kubernetesPortForwardRow
                 cloudflareTunnelsRow
             }

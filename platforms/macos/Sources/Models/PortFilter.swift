@@ -65,6 +65,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
     case processType(ProcessType)
     case kubernetesPortForward
     case cloudflareTunnels
+    case routes
     case services
     case activity
     case sponsors
@@ -78,6 +79,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .processType(let type): return "type-\(type.rawValue)"
         case .kubernetesPortForward: return "k8s-port-forward"
         case .cloudflareTunnels: return "cloudflare-tunnels"
+        case .routes: return "routes"
         case .services: return "services"
         case .activity: return "activity"
         case .sponsors: return "sponsors"
@@ -93,6 +95,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .processType(let type): return type.rawValue
         case .kubernetesPortForward: return "K8s Port Forward"
         case .cloudflareTunnels: return "Cloudflare Tunnels"
+        case .routes: return "Routes"
         case .services: return "Services"
         case .activity: return "Activity"
         case .sponsors: return "Sponsors"
@@ -104,7 +107,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
     var showsPorts: Bool {
         switch self {
         case .allPorts, .favorites, .watched, .processType: return true
-        case .kubernetesPortForward, .cloudflareTunnels, .services, .activity, .sponsors, .settings: return false
+        case .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .activity, .sponsors, .settings: return false
         }
     }
 
@@ -116,6 +119,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .processType(let type): return type.icon
         case .kubernetesPortForward: return "point.3.connected.trianglepath.dotted"
         case .cloudflareTunnels: return "cloud.fill"
+        case .routes: return "arrow.left.arrow.right"
         case .services: return "square.stack.3d.up"
         case .activity: return "clock.arrow.circlepath"
         case .sponsors: return "heart.fill"

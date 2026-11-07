@@ -175,6 +175,21 @@ nonisolated struct PKDRoute: Decodable, Sendable, Equatable, Identifiable {
     var isActive: Bool {
         state == "starting" || state == "live" || state == "reconnecting"
     }
+
+    /// "Cloudflare quick", "kubectl svc/api:80", …
+    var provider: String {
+        switch spec.via {
+        case "cloudflare_quick": "Cloudflare quick"
+        case "cloudflare_named": "Cloudflare \(spec.hostname ?? "named")"
+        case "tailscale_serve": "Tailscale serve"
+        case "tailscale_funnel": "Tailscale funnel"
+        case "ngrok": "ngrok"
+        case "kubectl": "kubectl \(spec.resource ?? "")\(spec.remotePort.map { ":\($0)" } ?? "")"
+        default: spec.via
+        }
+    }
+
+    var isInbound: Bool { direction == "inbound" }
 }
 
 nonisolated struct PKDRouteStart: Encodable, Sendable {
@@ -189,6 +204,14 @@ nonisolated struct PKDRouteStart: Encodable, Sendable {
     static func quickTunnel(port: Int) -> PKDRouteStart {
         PKDRouteStart(via: "cloudflare_quick", localPort: port)
     }
+
+    /// The outbound providers that need nothing but the port
+    static let exposeProviders: [(via: String, title: String)] = [
+        ("cloudflare_quick", "Cloudflare quick tunnel"),
+        ("tailscale_serve", "Tailscale (tailnet only)"),
+        ("tailscale_funnel", "Tailscale Funnel (public)"),
+        ("ngrok", "ngrok"),
+    ]
 }
 
 nonisolated struct PKDRouteID: Encodable, Sendable {
