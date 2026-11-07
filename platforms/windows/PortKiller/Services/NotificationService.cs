@@ -1,10 +1,12 @@
 using System;
+using System.Windows;
+using Hardcodet.Wpf.TaskbarNotification;
 
 namespace PortKiller.Services;
 
 /// <summary>
-/// Service for sending Windows notifications for watched port events.
-/// Uses simple message boxes for now (can be enhanced with Windows 10/11 toast notifications later)
+/// Desktop notifications as balloon tips on the tray icon: watched ports,
+/// and alerts from pkd's automations.
 /// </summary>
 public class NotificationService
 {
@@ -12,6 +14,7 @@ public class NotificationService
     public static NotificationService Instance => _instance.Value;
 
     private bool _isInitialized;
+    private TaskbarIcon? _trayIcon;
 
     private NotificationService()
     {
@@ -26,23 +29,19 @@ public class NotificationService
     }
 
     /// <summary>
+    /// Show notifications on this tray icon
+    /// </summary>
+    public void Attach(TaskbarIcon trayIcon)
+    {
+        _trayIcon = trayIcon;
+    }
+
+    /// <summary>
     /// Send notification when a watched port starts
     /// </summary>
     public void NotifyPortStarted(int port, string processName)
     {
-        if (!_isInitialized)
-            return;
-
-        try
-        {
-            // For now, we'll just write to debug output
-            // You can enhance this with Windows.UI.Notifications or other notification libraries
-            System.Diagnostics.Debug.WriteLine($"✅ Port {port} started - Process: {processName}");
-        }
-        catch
-        {
-            // Silently fail - notifications are not critical
-        }
+        Notify($"Port {port} started", processName);
     }
 
     /// <summary>
@@ -50,17 +49,7 @@ public class NotificationService
     /// </summary>
     public void NotifyPortStopped(int port)
     {
-        if (!_isInitialized)
-            return;
-
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"❌ Port {port} stopped");
-        }
-        catch
-        {
-            // Silently fail
-        }
+        Notify($"Port {port} stopped", "No longer listening");
     }
 
     /// <summary>
@@ -71,18 +60,25 @@ public class NotificationService
         if (!_isInitialized)
             return;
 
+        System.Diagnostics.Debug.WriteLine($"📢 {title}: {message}");
+        var icon = _trayIcon;
+        if (icon is null)
+            return;
         try
         {
-            System.Diagnostics.Debug.WriteLine($"📢 {title}: {message}");
+            // Callers may be on a background thread (pkd's alert feed)
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+                icon.ShowBalloonTip(title, message, BalloonIcon.Info));
         }
         catch
         {
-            // Silently fail
+            // Notifications are not critical
         }
     }
 
     public void Unregister()
     {
         _isInitialized = false;
+        _trayIcon = null;
     }
 }

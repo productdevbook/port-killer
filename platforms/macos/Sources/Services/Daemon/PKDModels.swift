@@ -81,3 +81,10 @@ extension PKDPortRow {
         )
     }
 }
+
+/// A `notify` action from one of pkd's automations, for the app to show
+nonisolated struct PKDAlert: Decodable, Sendable, Equatable {
+    let title: String
+    let body: String
+    let port: Int?
+}

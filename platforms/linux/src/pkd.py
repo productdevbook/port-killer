@@ -115,6 +115,75 @@ def kill(pid, force=False, path=None):
     return not outcome.get("failed") and bool(outcome.get("stopped"))
 
 
+class Subscription:
+    """
+    A long-lived connection to pkd on a background thread. on_change() runs
+    when a port opens, closes or is killed (and after every reconnect),
+    on_alert(title, body) when one of pkd's automations notifies. Both run
+    on that thread; GTK callers hop back with GLib.idle_add.
+    """
+
+    def __init__(self, on_change, on_alert, path=None):
+        self.on_change = on_change
+        self.on_alert = on_alert
+        self.path = path
+        self.connected = False
+        self._stopped = threading.Event()
+        self._sock = None
+        threading.Thread(target=self._run, name="pkd subscription", daemon=True).start()
+
+    def stop(self):
+        self._stopped.set()
+        sock = self._sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def _run(self):
+        delay = 1
+        while not self._stopped.is_set():
+            if self._session():
+                delay = 1
+            self.connected = False
+            self._stopped.wait(delay)
+            delay = min(delay * 2, 10)
+
+    def _session(self):
+        try:
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(TIMEOUT)
+            sock.connect(self.path or socket_path())
+        except OSError:
+            return False
+        self._sock = sock
+        with sock:
+            try:
+                request = {"jsonrpc": "2.0", "id": 1, "method": "subscribe",
+                           "params": {"topics": ["events", "alerts"]}}
+                sock.sendall((json.dumps(request) + "\n").encode())
+                # Idle until pkd pushes something
+                sock.settimeout(None)
+                self.connected = True
+                self.on_change()
+                for line in sock.makefile("r", encoding="utf-8"):
+                    if not line.strip():
+                        continue
+                    message = json.loads(line)
+                    method = message.get("method")
+                    if method == "event":
+                        self.on_change()
+                    elif method == "alert":
+                        params = message.get("params") or {}
+                        self.on_alert(params.get("title", "PortKiller"), params.get("body", ""))
+                return True
+            except (OSError, ValueError):
+                return self.connected
+            finally:
+                self._sock = None
+
+
 def bundled_pk():
     """`pk` shipped next to the app (AppImage, deb), else on PATH"""
     here = os.path.dirname(os.path.abspath(__file__))

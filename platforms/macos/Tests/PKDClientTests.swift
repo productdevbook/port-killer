@@ -105,7 +105,7 @@ struct PKDClientTests {
     func subscription() async throws {
         let socket = ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!
         let heard = Heard()
-        let sub = PKDSubscription(topics: ["events"], socketPath: socket) { heard.add($0) }
+        let sub = PKDSubscription(topics: ["events"], socketPath: socket) { method, _ in heard.add(method) }
         defer { sub.stop() }
         for _ in 0..<20 where !sub.isConnected {
             try await Task.sleep(for: .milliseconds(100))
@@ -129,6 +129,89 @@ struct PKDClientTests {
         #expect(heard.methods.first == "subscribed")
         #expect(heard.methods.contains("event"))
     }
+}
+
+extension PKDClientTests {
+    @Test("Automation alerts reach the app", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    func alerts() async throws {
+        let socket = ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!
+        let client = PKDClient(socketPath: socket)
+        let rule: [[String: Any]] = [[
+            "id": "swift-test", "name": "Swift test", "when": ["on": "opened"],
+            "if": [["type": "port", "from": 47627, "to": 47627]],
+            "then": [["do": "notify", "message": "47627 is up"]],
+        ]]
+        let _: AnyDecodable = try client.call("rules.set", RawJSON(rule))
+        defer { let _: AnyDecodable? = try? client.call("rules.set", RawJSON([[String: Any]]())) }
+
+        let alerts = Alerts()
+        let sub = PKDSubscription(topics: ["alerts"], socketPath: socket) { method, params in
+            if method == "alert", let params, let a = try? JSONDecoder().decode(PKDAlert.self, from: params) {
+                alerts.add(a)
+            }
+        }
+        defer { sub.stop() }
+        for _ in 0..<20 where !sub.isConnected {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = ["-m", "http.server", "47627", "--bind", "127.0.0.1"]
+        server.standardOutput = FileHandle.nullDevice
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { if server.isRunning { server.terminate() } }
+
+        struct None: Encodable {}
+        for _ in 0..<20 where alerts.list.isEmpty {
+            try await Task.sleep(for: .milliseconds(500))
+            let _: AnyDecodable = try client.call("scan.now", None())
+        }
+        #expect(alerts.list.first == PKDAlert(title: "Swift test", body: "47627 is up", port: 47627))
+    }
+}
+
+/// Any JSON value as request params
+private struct RawJSON: Encodable {
+    let value: Any
+    init(_ value: Any) { self.value = value }
+    func encode(to encoder: Encoder) throws {
+        let data = try JSONSerialization.data(withJSONObject: value)
+        let decoded = try JSONDecoder().decode(JSONValue.self, from: data)
+        try decoded.encode(to: encoder)
+    }
+}
+
+private enum JSONValue: Codable {
+    case object([String: JSONValue]), array([JSONValue]), string(String), number(Double), bool(Bool), null
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .object(let o): try c.encode(o)
+        case .array(let a): try c.encode(a)
+        case .string(let s): try c.encode(s)
+        case .number(let n): if n == n.rounded() { try c.encode(Int(n)) } else { try c.encode(n) }
+        case .bool(let b): try c.encode(b)
+        case .null: try c.encodeNil()
+        }
+    }
+}
+
+private final class Alerts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [PKDAlert] = []
+    var list: [PKDAlert] { lock.withLock { items } }
+    func add(_ a: PKDAlert) { lock.withLock { items.append(a) } }
 }
 
 private final class Heard: @unchecked Sendable {

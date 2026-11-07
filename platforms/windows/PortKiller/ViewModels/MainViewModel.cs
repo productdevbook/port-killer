@@ -26,6 +26,7 @@ public partial class MainViewModel : ObservableObject
     private readonly Dispatcher _dispatcher;
     
     private CancellationTokenSource? _refreshCancellation;
+    private PkdSubscription? _daemonFeed;
     private Dictionary<int, bool> _previousPortStates = new();
 
     // Observable Properties
@@ -91,6 +92,19 @@ public partial class MainViewModel : ObservableObject
         _notifications.Initialize();
         await RefreshPortsAsync();
         StartAutoRefresh();
+        StartDaemonFeed();
+    }
+
+    /// <summary>
+    /// pkd's activity feed: a port opening, closing or being killed refreshes
+    /// at once, and automation alerts show as notifications
+    /// </summary>
+    private void StartDaemonFeed()
+    {
+        _daemonFeed = new PkdSubscription(PkdClient.DefaultPipeName());
+        _daemonFeed.Changed += () => _ = RefreshPortsAsync();
+        _daemonFeed.Alert += (title, body) => _notifications.Notify(title, body);
+        _daemonFeed.Start();
     }
 
     // Settings Management
@@ -159,7 +173,9 @@ public partial class MainViewModel : ObservableObject
             {
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(RefreshInterval), token);
+                    // With pkd pushing changes, polling is only a safety net
+                    var seconds = _daemonFeed?.IsConnected == true ? 15 : RefreshInterval;
+                    await Task.Delay(TimeSpan.FromSeconds(seconds), token);
                     if (!token.IsCancellationRequested)
                     {
                         await RefreshPortsAsync();

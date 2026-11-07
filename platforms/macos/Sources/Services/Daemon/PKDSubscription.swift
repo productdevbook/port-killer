@@ -12,7 +12,7 @@ import Darwin
 nonisolated final class PKDSubscription: @unchecked Sendable {
     private let client: PKDClient
     private let topics: [String]
-    private let onNotification: @Sendable (String) -> Void
+    private let onNotification: @Sendable (String, Data?) -> Void
     private let lock = NSLock()
     private var fd: Int32 = -1
     private var stopped = false
@@ -24,11 +24,12 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
     }
 
     /// - Parameter onNotification: called on a background thread with the
-    ///   notification's method (`event`, `inventory`, …)
+    ///   notification's method (`event`, `alert`, …) and its params as JSON;
+    ///   `subscribed` (no params) after every (re)connect
     init(
         topics: [String],
         socketPath: String = PKDClient.defaultSocketPath(),
-        onNotification: @escaping @Sendable (String) -> Void
+        onNotification: @escaping @Sendable (String, Data?) -> Void
     ) {
         // No read timeout: the connection idles until pkd pushes something
         self.client = PKDClient(socketPath: socketPath, timeout: 0)
@@ -63,6 +64,13 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
         let method: String?
     }
 
+    /// The raw `params` of a notification line
+    private static func params(of line: Data) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              let params = object["params"] else { return nil }
+        return try? JSONSerialization.data(withJSONObject: params, options: [.fragmentsAllowed])
+    }
+
     private func run() {
         var delay: TimeInterval = 1
         while !lock.withLock({ stopped }) {
@@ -95,12 +103,12 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
             try client.writeAll(socket, line)
             lock.withLock { connected = true }
             // Catch up on whatever changed while we were away
-            onNotification("subscribed")
+            onNotification("subscribed", nil)
             var buffer = Data()
             while true {
                 let raw = try client.readLine(socket, buffer: &buffer)
                 if let method = (try? JSONDecoder().decode(Incoming.self, from: raw))?.method {
-                    onNotification(method)
+                    onNotification(method, method == "alert" ? Self.params(of: raw) : nil)
                 }
             }
         } catch {

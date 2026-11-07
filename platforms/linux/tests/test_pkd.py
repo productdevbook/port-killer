@@ -104,6 +104,47 @@ class TestCalls(unittest.TestCase):
             fake.close()
 
 
+class TestSubscription(unittest.TestCase):
+    def test_events_and_alerts(self):
+        root = tempfile.mkdtemp(prefix="pkd-")
+        path = os.path.join(root, "s.sock")
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(path)
+        server.listen()
+        got = []
+
+        def serve():
+            conn, _ = server.accept()
+            with conn:
+                got.append(json.loads(conn.makefile().readline()))
+                conn.sendall(b'{"jsonrpc":"2.0","id":1,"result":true}\n')
+                conn.sendall(b'{"jsonrpc":"2.0","method":"event","params":{"kind":"opened"}}\n')
+                conn.sendall(b'{"jsonrpc":"2.0","method":"alert","params":{"title":"Rule","body":"3000 is up","port":3000}}\n')
+                done.wait(2)
+
+        done = threading.Event()
+        threading.Thread(target=serve, daemon=True).start()
+        changes, alerts = [], []
+        both = threading.Event()
+
+        def on_alert(title, body):
+            alerts.append((title, body))
+            both.set()
+
+        sub = pkd.Subscription(on_change=lambda: changes.append(1), on_alert=on_alert, path=path)
+        try:
+            self.assertTrue(both.wait(3))
+        finally:
+            done.set()
+            sub.stop()
+            server.close()
+            os.unlink(path)
+            os.rmdir(root)
+        self.assertEqual(got[0]["params"], {"topics": ["events", "alerts"]})
+        self.assertEqual(len(changes), 2)  # on connect, then the event
+        self.assertEqual(alerts, [("Rule", "3000 is up")])
+
+
 class TestStableCopy(unittest.TestCase):
     def test_plain_install_is_used_as_is(self):
         self.assertEqual(pkd.stable_copy("/usr/lib/port-killer/bin/pk", {}), "/usr/lib/port-killer/bin/pk")

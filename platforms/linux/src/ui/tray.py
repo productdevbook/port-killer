@@ -55,6 +55,20 @@ class PortKillerTrayApp:
         # Set up auto-refresh timer (every 5 seconds)
         GLib.timeout_add_seconds(5, self.auto_refresh)
 
+        # pkd's activity feed: refresh at once on a change, and show its
+        # automations' alerts
+        from .. import pkd
+        self.daemon_feed = pkd.Subscription(
+            on_change=lambda: GLib.idle_add(self._refresh_once),
+            # notify() returns True on success, which would make idle_add repeat it
+            on_alert=lambda title, body: GLib.idle_add(lambda: notify(title, body) and False),
+        )
+
+    def _refresh_once(self):
+        self.auto_refresh()
+        # One-shot: don't let GLib repeat it
+        return False
+
     @staticmethod
     def _collect_state():
         """

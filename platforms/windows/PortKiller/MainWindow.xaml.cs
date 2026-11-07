@@ -85,6 +85,7 @@ public partial class MainWindow : Window
 
         _trayIcon.ContextMenu = contextMenu;
         _trayIcon.TrayLeftMouseDown += TrayIcon_Click;
+        PortKiller.Services.NotificationService.Instance.Attach(_trayIcon);
     }
 
     private System.Drawing.Icon CreateTrayIcon()
