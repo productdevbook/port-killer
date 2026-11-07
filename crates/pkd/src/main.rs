@@ -149,6 +149,7 @@ async fn run(args: Args) -> Result<()> {
     let rules = tokio::spawn(rules::run(daemon.clone()));
     let links = tokio::spawn(machines::run(daemon.clone()));
     let serve = tokio::spawn(server::serve(daemon.clone(), listener));
+    let watch = tokio::spawn(config::watch(daemon.clone()));
 
     tokio::select! {
         _ = shutdown_signal() => tracing::info!("shutting down"),
@@ -156,7 +157,7 @@ async fn run(args: Args) -> Result<()> {
     }
     daemon.shutdown.notify_waiters();
     daemon.routes.shutdown().await;
-    let _ = tokio::join!(scan, rules, serve, links);
+    let _ = tokio::join!(scan, rules, serve, links, watch);
     if let Endpoint::Path(path) = &endpoint {
         let _ = std::fs::remove_file(path);
     }

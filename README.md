@@ -82,6 +82,8 @@ Every command takes `--json`.
 One file for the daemon, the CLI and the apps: `config.toml` in
 `~/.config/portkiller` (macOS, Linux; `$XDG_CONFIG_HOME` is honoured) or
 `%APPDATA%\PortKiller` (Windows). `pk daemon status` prints the exact path.
+`pkd` picks up edits within a couple of seconds; a file that doesn't parse is
+logged and the running config is kept.
 
 Automations are *when / if / then* rules:
 

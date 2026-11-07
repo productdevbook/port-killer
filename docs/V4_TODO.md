@@ -70,4 +70,5 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Homebrew formula pointing at the `pk-v*` archives: `packaging/homebrew/formula.sh` renders `Formula/pk.rb` from SHA256SUMS (macOS/Linux, arm/intel, `brew services` block); `release-cli.yml` pushes it to `productdevbook/homebrew-tap` with the existing deploy key. Installed, `brew test` and `brew audit` clean from a local tap; not run on GitHub yet
 - [ ] Sign / notarize the daemon with the macOS app
 - [x] v4 README (install, commands, rule format checked against `pkd`, crate map)
-- [ ] Website, changelog
+- [ ] Website
+- [x] `CHANGELOG.md` for v4.0.0 (unreleased)

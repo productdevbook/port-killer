@@ -1,8 +1,11 @@
 //! `config.toml`, shared by the daemon, the CLI and every shell
 
+use crate::daemon::Daemon;
 use anyhow::{Context, Result};
 use portkiller_proto::Config;
 use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 pub fn load(path: &Path) -> Result<Config> {
     match std::fs::read_to_string(path) {
@@ -22,6 +25,44 @@ pub fn save(path: &Path, config: &Config) -> Result<()> {
     std::fs::write(&tmp, text)?;
     std::fs::rename(&tmp, path)?;
     Ok(())
+}
+
+/// Pick up edits made to the file by hand. A file that doesn't parse is
+/// reported once and the running config stays as it was.
+pub async fn watch(daemon: Arc<Daemon>) {
+    let path = daemon.paths.config.clone();
+    let stamp = |p: &Path| {
+        std::fs::metadata(p)
+            .ok()
+            .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
+    };
+    let mut seen = stamp(&path);
+    // Made once: it hears `notify_waiters` even while we are mid-reload
+    let shutdown = daemon.shutdown.notified();
+    tokio::pin!(shutdown);
+    loop {
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_secs(2)) => {}
+            _ = &mut shutdown => return,
+        }
+        let now = stamp(&path);
+        if now == seen {
+            continue;
+        }
+        seen = now;
+        match load(&path) {
+            Ok(c) => {
+                let mut current = daemon.config.write().await;
+                if *current != c {
+                    *current = c;
+                    drop(current);
+                    tracing::info!(path = %path.display(), "config reloaded");
+                    daemon.wake.notify_one();
+                }
+            }
+            Err(e) => tracing::warn!(error = format!("{e:#}"), "config not reloaded"),
+        }
+    }
 }
 
 #[cfg(test)]
