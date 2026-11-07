@@ -275,7 +275,7 @@ final class AppState {
     // MARK: - Initialization
 
     init(
-        scanner: PortScannerProtocol = PortScanner(),
+        scanner: PortScannerProtocol = DaemonPortScanner(),
         favoritesState: FavoritesState? = nil,
         watchedPortsState: WatchedPortsState? = nil,
         customizationsState: CustomizationsState? = nil
