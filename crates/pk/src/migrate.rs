@@ -31,10 +31,12 @@ pub struct V3 {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Watched {
+    // PascalCase too: hand-edited or older Windows settings
+    #[serde(alias = "Port")]
     pub port: u16,
-    #[serde(default = "yes")]
+    #[serde(default = "yes", alias = "NotifyOnStart")]
     pub notify_on_start: bool,
-    #[serde(default = "yes")]
+    #[serde(default = "yes", alias = "NotifyOnStop")]
     pub notify_on_stop: bool,
 }
 

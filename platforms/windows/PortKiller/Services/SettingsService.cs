@@ -62,6 +62,8 @@ public class SettingsService
         {
             var json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(_settingsPath, json);
+            // Favorites and watched ports also live in pkd's config
+            DaemonAgent.ScheduleSync();
         }
         catch
         {

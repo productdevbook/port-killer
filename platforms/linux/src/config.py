@@ -30,6 +30,10 @@ class AppConfig:
                 json.dump(self.data, f, indent=4)
         except Exception as e:
             print(f"Error saving config: {e}")
+            return
+        # Favorites and "hide system processes" also live in pkd's config
+        from . import pkd
+        pkd.schedule_sync()
 
     @property
     def use_tree_view(self):

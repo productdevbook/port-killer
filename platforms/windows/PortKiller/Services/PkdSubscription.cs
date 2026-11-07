@@ -21,6 +21,8 @@ public sealed class PkdSubscription : IDisposable
     private readonly CancellationTokenSource _stop = new();
 
     public event Action? Changed;
+    /// <summary>After every (re)connect</summary>
+    public event Action? Connected;
     public event Action<string, string>? Alert;
 
     /// <summary>Whether it is attached to a running pkd right now</summary>
@@ -64,6 +66,7 @@ public sealed class PkdSubscription : IDisposable
             await pipe.WriteAsync(Encoding.UTF8.GetBytes(request), _stop.Token);
             await pipe.FlushAsync(_stop.Token);
             IsConnected = true;
+            Connected?.Invoke();
             // Catch up on whatever changed while we were away
             Changed?.Invoke();
 

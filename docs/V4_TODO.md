@@ -26,8 +26,10 @@ Designs for everything below are on the v4 Design canvas.
 ## Daemon
 
 - [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
-- [ ] Shells run `pk migrate` (or its logic) once on first launch
+- [x] Shells run `pk migrate` (or its logic) once on first launch: rather than once, every app syncs on connect and after each edit
   - [x] macOS: the app runs its bundled `pk migrate --sync` on every connect and after every edit to favorites, watched ports, auto-kill rules, refresh interval or hide-system. `--sync` makes config.toml match the app (removals too, `v3-…` rules only; hand-written rules untouched; forwards skipped). Once synced the app stops running its own watched-port and auto-kill checks, so nothing fires twice and they keep working with the app closed. Tested live: adding and removing a watched port in the app's defaults adds and removes the rules in an isolated pkd
+  - [x] Windows: saving settings.json and every (re)connect run the bundled `pk migrate --sync`; the app stops its own watched-port notifications once synced. Tested on the VM: app start puts the favorite and the watched-port rule into config.toml
+  - [x] Linux: saving config.json and every (re)connect sync favorites and hide-system (the tray has no watched ports or auto-kill). Tested on the VM: adding and removing a favorite follows into config.toml
 - [x] Shells call the same install on first run
   - [x] macOS: the app registers its bundled `pkd` with `SMAppService.agent` (`Contents/Library/LaunchAgents/com.portkiller.app.pkd.plist`) unless a daemon already answers; Settings → General → "Background daemon" turns it off (unregisters, stops `pkd`). Tested: registers and starts, off stops and unregisters, on again restarts
   - [x] Windows: the WPF app runs its bundled `pk daemon install` (logon task) unless `pkd` answers; `RunDaemon: false` in settings.json uninstalls. Tested on the VM: app start → task installed, `pkd` running from the app folder

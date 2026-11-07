@@ -123,9 +123,10 @@ class Subscription:
     on that thread; GTK callers hop back with GLib.idle_add.
     """
 
-    def __init__(self, on_change, on_alert, path=None):
+    def __init__(self, on_change, on_alert, path=None, on_connect=None):
         self.on_change = on_change
         self.on_alert = on_alert
+        self.on_connect = on_connect
         self.path = path
         self.connected = False
         self._stopped = threading.Event()
@@ -166,6 +167,8 @@ class Subscription:
                 # Idle until pkd pushes something
                 sock.settimeout(None)
                 self.connected = True
+                if self.on_connect:
+                    self.on_connect()
                 self.on_change()
                 for line in sock.makefile("r", encoding="utf-8"):
                     if not line.strip():
@@ -182,6 +185,27 @@ class Subscription:
                 return self.connected
             finally:
                 self._sock = None
+
+
+_sync_timer = None
+_sync_lock = threading.Lock()
+
+
+def schedule_sync(delay=0.8):
+    """
+    Hand the app's settings to pkd soon (a burst of saves makes one run):
+    `pk migrate --sync` makes config.toml match config.json.
+    """
+    global _sync_timer
+    pk = bundled_pk()
+    if pk is None:
+        return
+    with _sync_lock:
+        if _sync_timer is not None:
+            _sync_timer.cancel()
+        _sync_timer = threading.Timer(delay, _run_pk, args=(pk, "migrate", "--sync", "--json"))
+        _sync_timer.daemon = True
+        _sync_timer.start()
 
 
 def bundled_pk():
@@ -230,20 +254,22 @@ def ensure_running():
         print(f"Could not copy pkd out of the AppImage: {e}")
         return
     # In the background: the install waits for pkd to come up
-    threading.Thread(target=_install, args=(pk,), daemon=True).start()
+    threading.Thread(target=_run_pk, args=(pk, "daemon", "install"), daemon=True).start()
 
 
-def _install(pk):
+def _run_pk(pk, *args):
     try:
         done = subprocess.run(
-            [pk, "daemon", "install"],
+            [pk, *args],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=60,
         )
     except (OSError, subprocess.SubprocessError) as e:
-        print(f"Could not start pkd: {e}")
-        return
+        print(f"pk {' '.join(args)}: {e}")
+        return False
     if done.returncode != 0:
-        print(f"Could not start pkd: {done.stderr.strip()}")
+        print(f"pk {' '.join(args)} failed: {done.stderr.strip()}")
+        return False
+    return True

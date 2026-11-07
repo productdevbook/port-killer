@@ -103,6 +103,8 @@ public partial class MainViewModel : ObservableObject
     {
         _daemonFeed = new PkdSubscription(PkdClient.DefaultPipeName());
         _daemonFeed.Changed += () => _ = RefreshPortsAsync();
+        // Hand favorites and watched ports over on every (re)connect
+        _daemonFeed.Connected += DaemonAgent.ScheduleSync;
         _daemonFeed.Alert += (title, body) => _notifications.Notify(title, body);
         _daemonFeed.Start();
     }
@@ -280,6 +282,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (!ShowNotifications)
             return;
+        // Once synced, pkd's rules notify (as alerts); notifying here too would double them
+        var daemonNotifies = DaemonAgent.Synced && _daemonFeed?.IsConnected == true;
 
         var activePorts = Ports.Where(p => p.IsActive).Select(p => p.Port).ToHashSet();
 
@@ -289,14 +293,14 @@ public partial class MainViewModel : ObservableObject
             var wasActive = _previousPortStates.GetValueOrDefault(watched.Port, false);
 
             // Port just started
-            if (isActive && !wasActive && watched.NotifyOnStart)
+            if (isActive && !wasActive && watched.NotifyOnStart && !daemonNotifies)
             {
                 var portInfo = Ports.First(p => p.Port == watched.Port);
                 _notifications.NotifyPortStarted(watched.Port, portInfo.ProcessName);
             }
 
             // Port just stopped
-            if (!isActive && wasActive && watched.NotifyOnStop)
+            if (!isActive && wasActive && watched.NotifyOnStop && !daemonNotifies)
             {
                 _notifications.NotifyPortStopped(watched.Port);
             }

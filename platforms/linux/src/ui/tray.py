@@ -60,6 +60,8 @@ class PortKillerTrayApp:
         from .. import pkd
         self.daemon_feed = pkd.Subscription(
             on_change=lambda: GLib.idle_add(self._refresh_once),
+            # Hand favorites over on every (re)connect
+            on_connect=pkd.schedule_sync,
             # notify() returns True on success, which would make idle_add repeat it
             on_alert=lambda title, body: GLib.idle_add(lambda: notify(title, body) and False),
         )
