@@ -84,6 +84,17 @@ class TestCalls(unittest.TestCase):
                                   "command": "node server.js", "address": "*"}])
         self.assertEqual(fake.requests[0]["params"], {"all": True})
 
+    def test_hosts_name_stands_in_for_the_address(self):
+        row = {"port": 9091, "protocol": "tcp", "address": "127.1.29.1", "pid": 5, "connections": 0,
+               "process": {"name": "kubefwd", "command": "kubefwd svc", "pid": 5},
+               "hosts": ["pushgateway.monitoring", "pushgateway-monitoring"]}
+        fake = FakePkd(lambda r: {"jsonrpc": "2.0", "id": r["id"], "result": [row]})
+        try:
+            ports = pkd.list_ports(fake.path)
+        finally:
+            fake.close()
+        self.assertEqual(ports[0]["address"], "pushgateway.monitoring")
+
     def test_kill(self):
         fake = FakePkd(lambda r: {"jsonrpc": "2.0", "id": r["id"],
                                   "result": {"stopped": [42], "containers": [], "failed": []}})

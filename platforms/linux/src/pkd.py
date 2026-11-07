@@ -93,7 +93,9 @@ def list_ports(path=None):
             "pid": pid,
             "process_name": process.get("name", "unknown"),
             "command": process.get("command") or "Unknown",
-            "address": "*" if address in ("0.0.0.0", "::") else address,
+            # A hosts-file name (kubefwd) says what 127.1.x.y doesn't
+            "address": (row.get("hosts") or [None])[0]
+            or ("*" if address in ("0.0.0.0", "::") else address),
         })
     return ports
 

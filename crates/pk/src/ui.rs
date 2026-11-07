@@ -202,7 +202,11 @@ impl App {
                     key: format!("{port}/{}/{:?}", r.listener.address, r.listener.pid),
                     cells: vec![
                         format!(":{port}"),
-                        r.listener.address.to_string(),
+                        // kubefwd and the like: the name says what the address doesn't
+                        r.hosts
+                            .first()
+                            .cloned()
+                            .unwrap_or_else(|| r.listener.address.to_string()),
                         r.listener
                             .pid
                             .map(|p| p.to_string())
@@ -216,7 +220,10 @@ impl App {
                         || p.is_some_and(|p| p.process_type == ProcessType::System),
                     kill: Some((Target::Port(port), format!(":{port} ({name})"))),
                     port: Some(port),
-                    url: Some(format!("http://localhost:{port}")),
+                    url: Some(format!(
+                        "http://{}:{port}",
+                        r.hosts.first().map_or("localhost", |h| h.as_str())
+                    )),
                     ..Default::default()
                 }
             })

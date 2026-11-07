@@ -10,9 +10,11 @@
 //! - [`events`]: what changed between two scans
 //! - [`kill`]: graceful, force and tree kills
 //! - [`traffic`]: bytes in and out per listening port
+//! - [`hosts`]: hosts-file names for listening addresses (kubefwd)
 
 pub mod docker;
 pub mod events;
+pub mod hosts;
 pub mod inventory;
 pub mod kill;
 pub mod models;

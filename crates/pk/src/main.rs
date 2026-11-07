@@ -561,6 +561,7 @@ async fn ls(all: bool, json: bool) -> Result<()> {
         Some(mut c) => c.call(m::PORTS_LIST, ListPorts { all }).await?,
         None => {
             let (snap, inv) = local::Local::new()?.scan()?;
+            let hosts = portkiller_core::hosts::read();
             snap.listeners
                 .iter()
                 .filter_map(|l| {
@@ -581,6 +582,7 @@ async fn ls(all: bool, json: bool) -> Result<()> {
                             .and_then(|s| s.project_id.as_deref())
                             .and_then(|id| inv.project(id))
                             .map(|p| p.name.clone()),
+                        hosts: hosts.get(&l.address).cloned().unwrap_or_default(),
                         process,
                     })
                 })
@@ -597,7 +599,10 @@ async fn ls(all: bool, json: bool) -> Result<()> {
         let p = r.process.as_ref();
         t.row(vec![
             format!(":{}", r.listener.port),
-            r.listener.address.to_string(),
+            match r.hosts.first() {
+                Some(host) => format!("{} ({host})", r.listener.address),
+                None => r.listener.address.to_string(),
+            },
             r.listener
                 .pid
                 .map(|p| p.to_string())

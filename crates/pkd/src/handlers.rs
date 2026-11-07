@@ -136,6 +136,7 @@ async fn ports(daemon: &Daemon, q: ListPorts) -> Vec<PortRow> {
     let hide_system = !q.all && daemon.config.read().await.scan.hide_system;
     let snapshot = daemon.snapshot.read().await;
     let inventory: &Inventory = &*daemon.inventory.read().await;
+    let hosts = portkiller_core::hosts::read();
     snapshot
         .listeners
         .iter()
@@ -158,6 +159,7 @@ async fn ports(daemon: &Daemon, q: ListPorts) -> Vec<PortRow> {
                     .and_then(|s| s.project_id.as_deref())
                     .and_then(|id| inventory.project(id))
                     .map(|p| p.name.clone()),
+                hosts: hosts.get(&l.address).cloned().unwrap_or_default(),
                 process,
             })
         })

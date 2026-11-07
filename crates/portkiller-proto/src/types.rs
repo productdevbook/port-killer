@@ -42,6 +42,9 @@ pub struct PortRow {
     pub service_id: Option<String>,
     pub service: Option<String>,
     pub project: Option<String>,
+    /// Hosts-file names for the bound address (kubefwd and the like)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hosts: Vec<String>,
 }
 
 /// What to stop

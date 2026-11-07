@@ -159,6 +159,8 @@ public class PkdClient
         public ProcessRow? Process { get; set; }
         public string? Service { get; set; }
         public string? Project { get; set; }
+        /// <summary>Hosts-file names for the address (kubefwd and the like)</summary>
+        public List<string>? Hosts { get; set; }
 
         public PortInfo ToPortInfo()
         {
@@ -166,7 +168,7 @@ public class PkdClient
                 port: Port,
                 pid: Pid ?? 0,
                 processName: Process?.Name ?? "unknown",
-                address: Address,
+                address: Hosts is { Count: > 0 } ? Hosts[0] : Address,
                 user: Process?.User ?? "-",
                 command: Process?.Command ?? "");
             port.IsKilling = false;

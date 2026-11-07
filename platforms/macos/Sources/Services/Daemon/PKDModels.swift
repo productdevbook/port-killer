@@ -18,6 +18,8 @@ nonisolated struct PKDPortRow: Decodable, Sendable, Equatable {
     let process: PKDProcess?
     let service: String?
     let project: String?
+    /// Hosts-file names for the address (kubefwd and the like)
+    var hosts: [String]? = nil
 }
 
 nonisolated struct PKDProcess: Decodable, Sendable, Equatable {
@@ -91,7 +93,8 @@ extension PKDPortRow {
     /// bound on both IPv4 and IPv6 still yields distinct rows.
     nonisolated var portInfo: PortInfo {
         let wildcard = address == "0.0.0.0" || address == "::"
-        let host = wildcard ? "*" : (address.contains(":") ? "[\(address)]" : address)
+        // A hosts-file name says what a kubefwd-style 127.1.x.y doesn't
+        let host = hosts?.first ?? (wildcard ? "*" : (address.contains(":") ? "[\(address)]" : address))
         return PortInfo.active(
             port: port,
             pid: pid ?? 0,

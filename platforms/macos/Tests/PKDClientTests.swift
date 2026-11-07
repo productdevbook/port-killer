@@ -47,6 +47,14 @@ struct PKDClientTests {
         #expect(info.isActive)
     }
 
+    @Test("A hosts-file name stands in for the address")
+    func hostsName() throws {
+        let json = Self.row.replacingOccurrences(of: #""address": "127.0.0.1""#,
+            with: #""address": "127.1.29.1", "hosts": ["pushgateway.monitoring", "pushgateway-monitoring"]"#)
+        let info = try Self.decode(json).portInfo
+        #expect(info.address == "pushgateway.monitoring:47621")
+    }
+
     @Test("Wildcard and IPv6 addresses read like lsof's")
     func addresses() throws {
         let any = try Self.decode(Self.row.replacingOccurrences(of: "\"127.0.0.1\"", with: "\"0.0.0.0\"")).portInfo
