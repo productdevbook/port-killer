@@ -109,7 +109,22 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Event> {
     let after = keys(next);
     let mut events = Vec::new();
 
+    // A listener whose owner became known (the privileged helper answered)
+    // or unknown (it went away) is the same socket, not a close and an open
+    let owner_known =
+        |keys: &BTreeMap<Key, Option<String>>, port: u16, proto: Protocol, known: bool| {
+            keys.keys()
+                .any(|(p, pr, pid)| *p == port && *pr == proto && pid.is_some() == known)
+        };
+    let same_socket =
+        |other: &BTreeMap<Key, Option<String>>, port: u16, proto: Protocol, pid: Option<u32>| {
+            owner_known(other, port, proto, pid.is_none())
+        };
+
     for ((port, proto, pid), name) in &after {
+        if same_socket(&before, *port, *proto, *pid) {
+            continue;
+        }
         if !before.contains_key(&(*port, *proto, *pid)) {
             let who = name.as_deref().unwrap_or("unknown process");
             events.push(
@@ -125,6 +140,9 @@ pub fn diff(prev: &Snapshot, next: &Snapshot) -> Vec<Event> {
         }
     }
     for ((port, proto, pid), name) in &before {
+        if same_socket(&after, *port, *proto, *pid) {
+            continue;
+        }
         if !after.contains_key(&(*port, *proto, *pid)) {
             let who = name.as_deref().unwrap_or("unknown process");
             let exited = pid.is_some_and(|p| !crate::kill::is_running(p));
@@ -225,6 +243,31 @@ mod tests {
         assert!(events[0].text.ends_with("exited"));
         assert_eq!(events[1].kind, EventKind::Opened);
         assert_eq!(events[1].port, Some(5173));
+    }
+
+    #[test]
+    fn an_owner_coming_to_light_is_not_a_change() {
+        let hidden = |port| Listener {
+            pid: None,
+            ..l(port, 0, false)
+        };
+        let blind = Snapshot {
+            listeners: vec![hidden(22), hidden(631)],
+            ..Default::default()
+        };
+        let seen = Snapshot {
+            listeners: vec![l(22, 1, false), l(631, 2, false), l(8080, 3, false)],
+            ..Default::default()
+        };
+        // The helper came up: only the genuinely new :8080 is news
+        let events = diff(&blind, &seen);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].port, Some(8080));
+        // And when it goes away again, nothing closed but :8080
+        let gone = diff(&seen, &blind);
+        assert_eq!(gone.len(), 1);
+        assert_eq!(gone[0].kind, EventKind::Closed);
+        assert_eq!(gone[0].port, Some(8080));
     }
 
     #[test]
