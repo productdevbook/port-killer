@@ -3,6 +3,7 @@
 /// Displays general settings including:
 /// - Launch at login toggle
 /// - Background daemon (bundled pkd) toggle
+/// - Refresh interval
 ///
 /// - Note: Uses LaunchAtLogin package for login item management.
 
@@ -14,6 +15,7 @@ struct GeneralSettingsSection: View {
     @Default(.hideSystemProcesses) private var hideSystemProcesses
     @Default(.skipKillConfirmation) private var skipKillConfirmation
     @Default(.runDaemon) private var runDaemon
+    @Default(.refreshInterval) private var refreshInterval
 
     var body: some View {
         SettingsGroup("General", icon: "gearshape.fill") {
@@ -48,6 +50,32 @@ struct GeneralSettingsSection: View {
 				subtitle: "Hide macOS processes from the process list",
 				isOn: $hideSystemProcesses
 			)
+
+            SettingsDivider()
+
+            SettingsRowContainer {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Refresh every")
+                            .fontWeight(.medium)
+                        Text("How often the port list is scanned (with pkd running, changes show at once)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Picker("", selection: $refreshInterval) {
+                        // Keep a value set elsewhere (v3, defaults write) selectable
+                        ForEach(Array(Set([2, 5, 10, 30, refreshInterval])).sorted(), id: \.self) { seconds in
+                            Text("\(seconds) s").tag(seconds)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 200)
+                }
+            }
 
             SettingsDivider()
 
