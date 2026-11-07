@@ -96,7 +96,7 @@ struct ServiceBrowserView: View {
             HStack {
                 if case .error(let message) = discoveryManager.namespaceState {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Colors.statusWarning)
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(.secondary)

@@ -31,10 +31,10 @@ struct ProcessGroupListRow: View {
                     .frame(width: 20, height: 20)
             }
             .frame(width: 70, alignment: .leading)
-            .padding(.leading, 24)
+            .padding(.leading, Spacing.xxl)
 
             // Process Name (aligned with Process column of header)
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.sm) {
                 // Status indicator
                 StatusDot(color: isKilling ? Theme.Colors.statusWarning : Theme.Colors.statusSuccess)
                     .opacity(isKilling ? 0.3 : 1)
@@ -57,8 +57,8 @@ struct ProcessGroupListRow: View {
             if !showConfirm {
                 Text("\(group.ports.count) ports")
                     .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, Spacing.sm)
+                    .padding(.vertical, Spacing.xxs)
                     .background(Color.secondary.opacity(0.1))
                     .foregroundStyle(.secondary)
                     .clipShape(Capsule())
@@ -71,7 +71,7 @@ struct ProcessGroupListRow: View {
 
             // Actions
             if showConfirm {
-                HStack(spacing: 4) {
+                HStack(spacing: Spacing.xs) {
                     Button {
                         showConfirm = false
                         isKilling = true
@@ -82,7 +82,7 @@ struct ProcessGroupListRow: View {
                         }
                     } label: {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Theme.Colors.statusSuccess)
                     }
                     .buttonStyle(.plain)
 
@@ -95,22 +95,22 @@ struct ProcessGroupListRow: View {
                     .buttonStyle(.plain)
                 }
                 .frame(width: 80)
-                .padding(.trailing, 16)
+                .padding(.trailing, Spacing.xl)
             } else {
                 Button {
                     showConfirm = true
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                 }
                 .buttonStyle(.plain)
                 .opacity(isHovered ? 1 : 0)
                 .help("Kill Process Tree")
                 .frame(width: 80)
-                .padding(.trailing, 16)
+                .padding(.trailing, Spacing.xl)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, Spacing.sm)
         .background(isHovered ? Color.primary.opacity(0.05) : Color.clear)
         .contentShape(Rectangle())
         .onHover { hovering in

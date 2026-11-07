@@ -24,8 +24,8 @@ struct ShortcutsSection: View {
             VStack(spacing: 0) {
                 // Toggle Main Window Shortcut
                 SettingsRowContainer {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Spacing.lg) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Toggle Main Window")
                                 .fontWeight(.medium)
                             Text("Show or hide the PortKiller window")
@@ -54,12 +54,12 @@ struct ShortcutsSection: View {
                     SettingsDivider()
 
                     SettingsRowContainer {
-                        HStack(spacing: 12) {
+                        HStack(spacing: Spacing.lg) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.title3)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Theme.Colors.statusWarning)
 
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Spacing.xxs) {
                                 Text("Accessibility Required")
                                     .fontWeight(.medium)
                                 Text("Global shortcuts need Accessibility permission")

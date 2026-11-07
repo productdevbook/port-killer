@@ -9,7 +9,7 @@ struct NamedTunnelLogView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
                     ForEach(tunnel.logs) { entry in
-                        HStack(alignment: .top, spacing: 6) {
+                        HStack(alignment: .top, spacing: Spacing.sm) {
                             Text(entry.timestamp, style: .time)
                                 .font(.system(.caption2, design: .monospaced))
                                 .foregroundStyle(.secondary)
@@ -19,11 +19,11 @@ struct NamedTunnelLogView: View {
                                 .textSelection(.enabled)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, Spacing.md)
                         .id(entry.id)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Spacing.xs)
             }
             .background(Color.black.opacity(0.85))
             .onChange(of: tunnel.logs.count) { _, _ in

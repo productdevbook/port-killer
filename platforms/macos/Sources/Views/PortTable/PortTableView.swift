@@ -70,7 +70,7 @@ struct PortTableView: View {
                     sortAscending = true
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: Spacing.xs) {
                     Text("★")
                         .font(.caption.weight(.medium))
                     if sortOrder == .actions {
@@ -96,7 +96,7 @@ struct PortTableView: View {
                     sortAscending = true
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: Spacing.xs) {
                     Text("Process")
                         .font(.caption.weight(.medium))
                     if sortOrder == .process {
@@ -119,10 +119,10 @@ struct PortTableView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 80)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 16)
-        .padding(.vertical, 8)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .padding(.leading, Spacing.xl)
+        .padding(.trailing, Spacing.xl)
+        .padding(.vertical, Spacing.md)
+        .background(Theme.Colors.surfaceCard)
     }
 
     /// Creates a sortable header button
@@ -135,7 +135,7 @@ struct PortTableView: View {
                 sortAscending = true
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 Text(title)
                     .font(.caption.weight(.medium))
                 if sortOrder == order {

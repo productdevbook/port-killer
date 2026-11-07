@@ -31,7 +31,7 @@ struct TunnelExposureBadge: View {
         } label: {
             Image(systemName: "globe")
                 .font(compact ? .caption2 : .caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Colors.statusWarning)
         }
         .buttonStyle(.plain)
         .help(tooltip)

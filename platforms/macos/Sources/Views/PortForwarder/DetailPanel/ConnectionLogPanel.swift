@@ -17,7 +17,7 @@ struct ConnectionLogPanel: View {
                 ConnectionLogsSection(connection: conn)
             } else {
                 // Empty state
-                VStack(spacing: 8) {
+                VStack(spacing: Spacing.md) {
                     Spacer()
                     Image(systemName: "sidebar.right")
                         .font(.system(size: 32))
@@ -31,6 +31,6 @@ struct ConnectionLogPanel: View {
                 }
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Theme.Colors.surfaceField)
     }
 }

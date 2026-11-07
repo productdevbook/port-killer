@@ -47,7 +47,7 @@ struct CloudflareTunnelsView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             Text("Cloudflare Tunnels")
                 .font(.headline)
 
@@ -87,9 +87,9 @@ struct CloudflareTunnelsView: View {
                 .help("More actions")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
+        .background(Theme.Colors.surfaceWindow)
     }
 
     private func statusSummary(running: Int, quick: Int) -> String {
@@ -104,7 +104,7 @@ struct CloudflareTunnelsView: View {
     private var statusBar: some View {
         let running = appState.namedTunnelManager.runningCount
         let quick = appState.tunnelManager.activeTunnelCount
-        return HStack(spacing: 12) {
+        return HStack(spacing: Spacing.lg) {
             if running > 0 || quick > 0 {
                 StatusDot(color: Theme.Colors.statusSuccess)
                 Text(statusSummary(running: running, quick: quick))
@@ -116,22 +116,22 @@ struct CloudflareTunnelsView: View {
 
             if appState.tunnelManager.isCloudflaredInstalled {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.Colors.statusSuccess)
                 Text("cloudflared installed")
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
+        .background(Theme.Colors.surfaceWindow)
     }
 
     // MARK: - Quick Tunnels Section
 
     @ViewBuilder
     private var quickTunnelsSection: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             Text("Quick Tunnels")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -141,9 +141,9 @@ struct CloudflareTunnelsView: View {
                 .foregroundStyle(.tertiary)
             Spacer()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Spacing.lg)
         .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.bottom, Spacing.xs)
 
         ForEach(appState.tunnelManager.tunnels) { tunnel in
             CloudflareTunnelRow(tunnel: tunnel)
@@ -163,19 +163,19 @@ struct CloudflareTunnelRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.lg) {
                 // Status indicator
                 statusIndicator
 
                 // Port info
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text("Port " + String(tunnel.port))
                         .font(.headline)
 
                     if let url = tunnel.tunnelURL {
                         Text(url)
                             .font(.caption)
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Theme.Colors.info)
                             .lineLimit(1)
                     } else if tunnel.status == .starting {
                         Text("Starting tunnel...")
@@ -184,7 +184,7 @@ struct CloudflareTunnelRow: View {
                     } else if let error = tunnel.lastError {
                         Text(error)
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.Colors.statusError)
                             .lineLimit(1)
                     }
                 }
@@ -214,12 +214,12 @@ struct CloudflareTunnelRow: View {
                     appState.tunnelManager.stopTunnel(id: tunnel.id)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                 }
                 .buttonStyle(.plain)
                 .help("Stop tunnel")
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Spacing.lg)
             .padding(.vertical, 10)
 
             if showLogs {
@@ -257,7 +257,7 @@ struct CloudflareTunnelRow: View {
     }
 
     private var actionButtons: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             Button {
                 if let url = tunnel.tunnelURL {
                     ClipboardService.copy(url)

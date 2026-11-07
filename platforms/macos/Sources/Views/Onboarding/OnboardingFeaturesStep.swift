@@ -10,11 +10,11 @@ struct OnboardingFeaturesStep: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
             Text("What you can do")
                 .font(.title2)
                 .fontWeight(.bold)
-                .padding(.bottom, 4)
+                .padding(.bottom, Spacing.xs)
 
             ForEach(features, id: \.title) { feature in
                 HStack(spacing: 14) {
@@ -23,7 +23,7 @@ struct OnboardingFeaturesStep: View {
                         .foregroundStyle(feature.color)
                         .frame(width: 28, alignment: .center)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(feature.title)
                             .fontWeight(.medium)
                         Text(feature.description)

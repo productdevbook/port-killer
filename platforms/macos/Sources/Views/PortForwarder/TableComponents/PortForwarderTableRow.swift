@@ -35,7 +35,7 @@ struct PortForwarderTableRow: View {
     var body: some View {
         HStack(spacing: 0) {
             // Status
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 StatusDot(color: statusColor)
                 Text(statusText)
                     .font(.caption)
@@ -62,7 +62,7 @@ struct PortForwarderTableRow: View {
                 .frame(width: 80, alignment: .leading)
 
             // Actions
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 if isConnecting {
                     Button {
                         appState.portForwardManager.stopConnection(connection.id)
@@ -77,7 +77,7 @@ struct PortForwarderTableRow: View {
                         appState.portForwardManager.stopConnection(connection.id)
                     } label: {
                         Image(systemName: "stop.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.Colors.statusError)
                     }
                     .buttonStyle(.plain)
                     .help("Stop")
@@ -86,7 +86,7 @@ struct PortForwarderTableRow: View {
                         appState.portForwardManager.startConnection(connection.id)
                     } label: {
                         Image(systemName: "play.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Theme.Colors.statusSuccess)
                     }
                     .buttonStyle(.plain)
                     .help("Start")
@@ -103,8 +103,8 @@ struct PortForwarderTableRow: View {
             }
             .frame(width: 80, alignment: .center)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.sm)
         .frame(maxWidth: .infinity)
         .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
         .contentShape(Rectangle())

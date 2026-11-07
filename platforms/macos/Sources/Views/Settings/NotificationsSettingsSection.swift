@@ -8,7 +8,7 @@ struct NotificationsSettingsSection: View {
         SettingsGroup("Port Notifications", icon: "bell.fill") {
             VStack(spacing: 0) {
                 SettingsRowContainer {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Notify on new ports by process type")
                             .fontWeight(.medium)
                         Text("Get notified when a port opens for selected process types")
@@ -37,7 +37,7 @@ struct NotificationsSettingsSection: View {
                     }
                 }
             )) {
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.md) {
                     Image(systemName: type.icon)
                         .foregroundStyle(type.color)
                         .frame(width: 20)

@@ -7,7 +7,7 @@ struct OnboardingReadyStep: View {
 
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 56))
-                .foregroundColor(.green)
+                .foregroundColor(Theme.Colors.statusSuccess)
 
             Text("You're All Set!")
                 .font(.largeTitle)
@@ -19,11 +19,11 @@ struct OnboardingReadyStep: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
 
-            HStack(spacing: 24) {
+            HStack(spacing: Spacing.xxl) {
                 tipView(icon: "menubar.arrow.up.rectangle", text: "Click the menu bar icon\nfor quick access")
                 tipView(icon: "gearshape.fill", text: "Visit Settings to\ncustomize further")
             }
-            .padding(.top, 8)
+            .padding(.top, Spacing.md)
 
             Spacer()
         }
@@ -31,7 +31,7 @@ struct OnboardingReadyStep: View {
     }
 
     private func tipView(icon: String, text: String) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.md) {
             Image(systemName: icon)
                 .font(.title2)
                 .foregroundStyle(.secondary)

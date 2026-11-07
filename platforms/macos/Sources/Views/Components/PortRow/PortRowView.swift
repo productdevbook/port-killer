@@ -76,10 +76,10 @@ struct PortRowView: View {
 
             // Status indicator
             PortStatusIndicator(isActive: port.isActive)
-                .padding(.trailing, 8)
+                .padding(.trailing, Spacing.md)
 
             // Port + exposure indicator (custom name already replaces the process name)
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 PortNumberDisplay(port: port.port, isActive: port.isActive, showLabel: false)
                 if port.isActive {
                     TunnelExposureBadge(port: port.port)
@@ -120,15 +120,15 @@ struct PortRowView: View {
             Spacer()
 
             // Actions
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 WatchButton(portNumber: port.port)
                 PortKillButton(port: port, onRemove: removeFromList)
             }
             .frame(width: 80)
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 16)
-        .padding(.vertical, 8)
+        .padding(.leading, Spacing.xl)
+        .padding(.trailing, Spacing.xl)
+        .padding(.vertical, Spacing.md)
         .help(appState.customization(for: port.port)?.description ?? "")
     }
 
@@ -137,13 +137,13 @@ struct PortRowView: View {
     private var nestedRowContent: some View {
         HStack(spacing: 0) {
             // Indent + Status + Port
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 Color.clear.frame(width: 20)
                 PortStatusIndicator(isActive: port.isActive, size: 6)
                 PortNumberDisplay(port: port.port, isActive: port.isActive)
             }
             .frame(width: 90, alignment: .leading)
-            .padding(.leading, 24)
+            .padding(.leading, Spacing.xxl)
 
             // Tree connector
             Text("└─")
@@ -190,9 +190,9 @@ struct PortRowView: View {
             PortRowActions(port: port, showFavorite: true, showWatch: true, showKill: true)
                 .frame(width: 80)
                 .opacity(isHovered ? 1 : 0)
-                .padding(.trailing, 16)
+                .padding(.trailing, Spacing.xl)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 
     // MARK: - Menu Bar Row
@@ -210,8 +210,8 @@ struct PortRowView: View {
                 menuBarNormalContent
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
     }
 
     @ViewBuilder
@@ -220,14 +220,14 @@ struct PortRowView: View {
             .font(.callout)
             .lineLimit(1)
         Spacer()
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.xs) {
             Button("Kill") {
                 isKilling = true
                 confirmingKill.wrappedValue = nil
                 Task { await appState.killPort(port) }
             }
             .buttonStyle(.borderedProminent)
-            .tint(.red)
+            .tint(Theme.Colors.danger)
             .controlSize(.small)
 
             Button("Cancel") {
@@ -245,7 +245,7 @@ struct PortRowView: View {
                 if appState.isFavorite(port.port) {
                     Image(systemName: "star.fill")
                         .font(.caption2)
-                        .foregroundStyle(.yellow)
+                        .foregroundStyle(Theme.Colors.favorite)
                 }
                 Text(port.displayPort)
                     .font(.system(.body, design: .monospaced))
@@ -254,7 +254,7 @@ struct PortRowView: View {
                 if appState.isWatching(port.port) {
                     Image(systemName: "eye.fill")
                         .font(.caption2)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(Theme.Colors.watched)
                 }
                 TunnelExposureBadge(port: port.port, compact: true)
             }
@@ -278,7 +278,7 @@ struct PortRowView: View {
             // Kill button or loading
             if isKilling {
                 Image(systemName: "hourglass")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Colors.statusWarning)
             } else if case .inline(let confirmingKill) = killMode {
                 Button {
                     if Defaults[.skipKillConfirmation] {
@@ -289,7 +289,7 @@ struct PortRowView: View {
                     }
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                 }
                 .buttonStyle(.plain)
                 .opacity(isHovered ? 1 : 0)
@@ -311,8 +311,8 @@ struct PortRowView: View {
                 .lineLimit(1)
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.sm)
     }
 
     // MARK: - Helpers

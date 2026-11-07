@@ -20,17 +20,17 @@ struct CloudflaredMissingBanner: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.lg) {
                 Image(systemName: "cloud.fill")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.info)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text("cloudflared Required")
                         .font(.headline)
                     if !isBrewInstalled {
                         Text("Homebrew is required. Visit brew.sh to install.")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Colors.statusWarning)
                     } else {
                         Text("Install cloudflared to share ports via Cloudflare Tunnel")
                             .font(.caption)
@@ -91,16 +91,16 @@ struct CloudflaredMissingBanner: View {
                     .buttonStyle(.borderedProminent)
                 }
             }
-            .padding(12)
+            .padding(Spacing.lg)
 
             // Error message
             if let error = installError {
                 HStack {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                     Text(error)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                     Spacer()
                     Button("Dismiss") {
                         installError = nil
@@ -108,8 +108,8 @@ struct CloudflaredMissingBanner: View {
                     .font(.caption)
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.md)
             }
         }
         .background(Theme.Colors.link.opacity(0.1))

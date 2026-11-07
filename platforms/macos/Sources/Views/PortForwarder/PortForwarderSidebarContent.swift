@@ -97,10 +97,10 @@ struct PortForwarderSidebarContent: View {
                     .foregroundStyle(.tertiary)
                 Spacer()
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.sm)
             .frame(maxWidth: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(Theme.Colors.surfaceWindow)
 
             ForEach(group.connections) { connection in
                 PortForwarderTableRow(
@@ -144,7 +144,7 @@ struct AddConnectionButtons: View {
     @Binding var discoveryManager: KubernetesDiscoveryManager?
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: Spacing.xl) {
             // Manual add button
             Button {
                 let config = PortForwardConnectionConfig(
@@ -156,7 +156,7 @@ struct AddConnectionButtons: View {
                 )
                 appState.portForwardManager.addConnection(config)
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     Image(systemName: "plus.circle.fill")
                     Text("Add Connection")
                 }
@@ -170,15 +170,15 @@ struct AddConnectionButtons: View {
                 Task { await dm.loadNamespaces() }
                 discoveryManager = dm
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     Image(systemName: "square.and.arrow.down")
                     Text("Import from Kubernetes")
                 }
-                .foregroundStyle(.blue)
+                .foregroundStyle(Theme.Colors.info)
             }
             .buttonStyle(.plain)
             .disabled(!DependencyChecker.shared.allRequiredInstalled)
         }
-        .padding(.top, 4)
+        .padding(.top, Spacing.xs)
     }
 }

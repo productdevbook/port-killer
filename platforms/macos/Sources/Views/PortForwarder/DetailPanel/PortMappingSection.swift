@@ -7,7 +7,7 @@ struct PortMappingSection: View {
     let proxyEnabled: Bool
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Spacing.lg) {
             HStack {
                 Label("Port Mapping", systemImage: "arrow.left.arrow.right")
                     .font(.subheadline.weight(.semibold))
@@ -16,10 +16,10 @@ struct PortMappingSection: View {
             }
 
             // Port flow visualization - centered
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: Spacing.md) {
                 // Proxy port (if enabled)
                 if proxyEnabled {
-                    VStack(spacing: 4) {
+                    VStack(spacing: Spacing.xs) {
                         Text("Proxy")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
@@ -35,7 +35,7 @@ struct PortMappingSection: View {
                 }
 
                 // Local port
-                VStack(spacing: 4) {
+                VStack(spacing: Spacing.xs) {
                     Text("Local")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -46,21 +46,21 @@ struct PortMappingSection: View {
                 }
 
                 Image(systemName: "arrow.right")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.info)
                     .frame(height: 22)
 
                 // Kubernetes icon
                 Image(systemName: "cloud")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.info)
                     .font(.title3)
                     .frame(height: 22)
 
                 Image(systemName: "arrow.right")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.info)
                     .frame(height: 22)
 
                 // Remote port
-                VStack(spacing: 4) {
+                VStack(spacing: Spacing.xs) {
                     Text("Remote")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)

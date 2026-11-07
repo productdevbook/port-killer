@@ -21,7 +21,7 @@ struct ConnectionInfoSection: View {
     let onTargetChanged: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
             Label("Connection", systemImage: "link")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -76,13 +76,13 @@ struct ConnectionInfoSection: View {
                                     .font(.caption)
                             }
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color(nsColor: .controlBackgroundColor))
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Theme.Colors.surfaceCard)
                         .cornerRadius(6)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
-                                .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                                .stroke(Theme.Colors.border, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -123,13 +123,13 @@ struct ConnectionInfoSection: View {
                                     .font(.caption)
                             }
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color(nsColor: .controlBackgroundColor))
+                        .padding(.horizontal, Spacing.md)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Theme.Colors.surfaceCard)
                         .cornerRadius(6)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
-                                .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                                .stroke(Theme.Colors.border, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)

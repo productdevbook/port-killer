@@ -11,12 +11,12 @@ struct OnboardingSetupStep: View {
             Text("Quick Setup")
                 .font(.title2)
                 .fontWeight(.bold)
-                .padding(.bottom, 4)
+                .padding(.bottom, Spacing.xs)
 
             // Launch at Login
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
                 LaunchAtLogin.Toggle {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Launch at Login")
                             .fontWeight(.medium)
                         Text("Start PortKiller when you log in")
@@ -26,14 +26,14 @@ struct OnboardingSetupStep: View {
                 }
                 .toggleStyle(.switch)
             }
-            .padding(12)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(Spacing.lg)
+            .background(Theme.Colors.surfaceCard)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
             // Notifications
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Notifications")
                             .fontWeight(.medium)
                         Text("Get notified when watched ports change state")
@@ -44,12 +44,12 @@ struct OnboardingSetupStep: View {
                     Spacer()
 
                     if notificationStatus == .authorized {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Spacing.xs) {
                             Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.Colors.statusSuccess)
                             Text("Enabled")
                                 .font(.callout)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.Colors.statusSuccess)
                         }
                     } else if notificationStatus == .denied {
                         Button("Open Settings") {
@@ -67,14 +67,14 @@ struct OnboardingSetupStep: View {
                     }
                 }
             }
-            .padding(12)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(Spacing.lg)
+            .background(Theme.Colors.surfaceCard)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
             // Keyboard Shortcut
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.md) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Global Shortcut")
                             .fontWeight(.medium)
                         Text("Open PortKiller from anywhere")
@@ -88,8 +88,8 @@ struct OnboardingSetupStep: View {
                         .frame(width: 150)
                 }
             }
-            .padding(12)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(Spacing.lg)
+            .background(Theme.Colors.surfaceCard)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
             Spacer()

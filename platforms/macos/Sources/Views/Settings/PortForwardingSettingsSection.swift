@@ -93,7 +93,7 @@ private struct DependencySettingsRow: View {
             VStack(alignment: .leading, spacing: 10) {
                 // Title row
                 HStack {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Spacing.sm) {
                         Text(name)
                             .fontWeight(.medium)
 
@@ -107,17 +107,17 @@ private struct DependencySettingsRow: View {
                     Spacer()
 
                     if effectivePath != nil {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Spacing.xs) {
                             Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.Colors.statusSuccess)
                             Text("Installed")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     } else {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Spacing.md) {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Theme.Colors.statusError)
                             Text("Not found")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -137,7 +137,7 @@ private struct DependencySettingsRow: View {
                 }
 
                 // Path input
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.md) {
                     TextField("Custom path (leave empty for auto)", text: $pathInput)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.caption, design: .monospaced))
@@ -164,7 +164,7 @@ private struct DependencySettingsRow: View {
 
                 // Current path info
                 if let path = effectivePath {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Text("Using:")
                             .font(.caption)
                             .foregroundStyle(.tertiary)
@@ -173,10 +173,10 @@ private struct DependencySettingsRow: View {
                             .foregroundStyle(.secondary)
                         Text(isUsingCustom ? "(custom)" : "(auto)")
                             .font(.caption2)
-                            .foregroundStyle(isUsingCustom ? Color.orange : Color.gray)
+                            .foregroundStyle(isUsingCustom ? Theme.Colors.statusWarning : Theme.Colors.neutral)
                     }
                 } else if let auto = autoPath {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Text("Auto-detected:")
                             .font(.caption)
                             .foregroundStyle(.tertiary)

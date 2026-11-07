@@ -12,7 +12,7 @@ struct KubeContextPicker: View {
     @State private var isLoading = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             Picker("", selection: $context) {
                 Text(currentContextLabel).tag("")
                 if !options.isEmpty {
@@ -78,7 +78,7 @@ struct KubeconfigPathField: View {
     var onCommit: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             TextField("Default kubeconfig", text: $path)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(onCommit)
@@ -147,8 +147,8 @@ struct KubeTargetBar: View {
             KubeconfigPathField(path: $kubeconfigPath, onCommit: onTargetChanged)
         }
         .font(.callout)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
         .onChange(of: context) { onTargetChanged() }
     }
 }

@@ -20,21 +20,21 @@ struct ServiceDetailView: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, Spacing.md)
 
             Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Spacing.lg) {
                     // Service Info
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text(service.name)
                             .font(.headline)
-                        HStack(spacing: 6) {
+                        HStack(spacing: Spacing.sm) {
                             Text(service.type)
                                 .font(.caption)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
+                                .padding(.horizontal, Spacing.sm)
+                                .padding(.vertical, Spacing.xxs)
                                 .background(Color.secondary.opacity(0.2))
                                 .clipShape(RoundedRectangle(cornerRadius: 4))
                             if let ip = service.clusterIP, ip != "None" {
@@ -74,7 +74,7 @@ struct ServiceDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
                             HStack {
                                 Text("Local port:")
                                     .font(.caption)
@@ -104,10 +104,10 @@ struct ServiceDetailView: View {
                                     .foregroundStyle(.secondary)
                                 Text("localhost:" + String(proxyEnabled ? suggestedProxyPort : suggestedLocalPort))
                                     .font(.system(.caption, design: .monospaced, weight: .semibold))
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(Theme.Colors.statusSuccess)
                             }
                         }
-                        .padding(8)
+                        .padding(Spacing.md)
                         .background(Color.primary.opacity(0.03))
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
@@ -132,8 +132,8 @@ struct PortSelectionRow: View {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isSelected ? Color.accentColor : .secondary)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    HStack(spacing: Spacing.xs) {
                         Text(String(port.port))
                             .font(.system(.body, design: .monospaced, weight: .medium))
                         if let name = port.name, !name.isEmpty {
@@ -151,7 +151,7 @@ struct PortSelectionRow: View {
 
                 Spacer()
             }
-            .padding(8)
+            .padding(Spacing.md)
             .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())

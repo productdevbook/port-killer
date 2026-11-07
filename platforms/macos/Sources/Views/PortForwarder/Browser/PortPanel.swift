@@ -15,13 +15,13 @@ struct PortPanel: View {
                     .font(.headline)
                 Spacer()
             }
-            .padding(12)
+            .padding(Spacing.lg)
 
             Divider()
 
             if let service = service {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: Spacing.xl) {
                         // Port selection
                         ForEach(service.ports) { port in
                             Button {
@@ -46,7 +46,7 @@ struct PortPanel: View {
                             let localPort = discoveryManager.suggestLocalPort(for: selectedPort?.port ?? 0)
                             let proxyPort = discoveryManager.suggestProxyPort(for: localPort)
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: Spacing.xs) {
                                 Text("Local: \(localPort)")
                                     .font(.caption)
                                 if proxyEnabled {
@@ -55,14 +55,14 @@ struct PortPanel: View {
                                 }
                                 Text("Connect to: localhost:\(proxyEnabled ? proxyPort : localPort)")
                                     .font(.caption)
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(Theme.Colors.statusSuccess)
                             }
 
                             Button("Add Connection", action: onAdd)
                                 .buttonStyle(.borderedProminent)
                         }
                     }
-                    .padding(12)
+                    .padding(Spacing.lg)
                 }
             } else {
                 VStack {

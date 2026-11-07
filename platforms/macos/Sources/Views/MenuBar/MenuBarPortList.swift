@@ -82,7 +82,7 @@ struct MenuBarPortList: View {
     }
 
     private func sectionHeader(_ title: String, icon: String, color: Color) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             Image(systemName: icon)
                 .font(.caption2)
                 .foregroundStyle(color)
@@ -92,8 +92,8 @@ struct MenuBarPortList: View {
                 .foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.sm)
         .background(Color.primary.opacity(0.03))
     }
 
@@ -104,7 +104,7 @@ struct MenuBarPortList: View {
     }
 
     private func namespaceHeader(_ namespace: String, count: Int) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.xs) {
             Image(systemName: "folder.fill")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
@@ -116,13 +116,13 @@ struct MenuBarPortList: View {
                 .foregroundStyle(.quaternary)
             Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.xs)
     }
 
     /// Empty state shown when no ports are found
     private var emptyState: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.md) {
             Image(systemName: "network.slash")
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)

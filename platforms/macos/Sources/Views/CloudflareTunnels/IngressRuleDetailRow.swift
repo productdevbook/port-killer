@@ -13,10 +13,10 @@ struct IngressRuleDetailRow: View {
                         NSWorkspace.shared.open(url)
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Text(publicURL)
                             .font(.system(.callout, design: .monospaced))
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Theme.Colors.info)
                         Image(systemName: "arrow.up.forward.app")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -54,8 +54,8 @@ struct IngressRuleDetailRow: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color(nsColor: .textBackgroundColor))
+        .padding(.vertical, Spacing.sm)
+        .background(Theme.Colors.surfaceField)
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }

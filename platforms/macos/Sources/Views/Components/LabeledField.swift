@@ -10,7 +10,7 @@ struct LabeledField<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)

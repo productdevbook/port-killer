@@ -25,7 +25,7 @@ struct TunnelLogView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Toolbar
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                 TextField("Search logs...", text: $searchText)
@@ -57,9 +57,9 @@ struct TunnelLogView: View {
                 .foregroundStyle(.secondary)
                 .help("Clear logs")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.sm)
+            .background(Theme.Colors.surfaceCard)
 
             Divider()
 
@@ -92,7 +92,7 @@ struct TunnelLogView: View {
     }
 
     private func logEntryRow(_ entry: TunnelLogEntry) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: Spacing.md) {
             // Timestamp
             Text(Self.timeFormatter.string(from: entry.timestamp))
                 .font(.system(.caption2, design: .monospaced))
@@ -101,7 +101,7 @@ struct TunnelLogView: View {
 
             // Level indicator
             StatusDot(color: levelColor(entry.level), size: Sizing.statusDotSmall)
-                .padding(.top, 4)
+                .padding(.top, Spacing.xs)
 
             // Message
             Text(entry.message)
@@ -110,7 +110,7 @@ struct TunnelLogView: View {
                 .lineLimit(3)
                 .textSelection(.enabled)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Spacing.lg)
         .padding(.vertical, 3)
     }
 

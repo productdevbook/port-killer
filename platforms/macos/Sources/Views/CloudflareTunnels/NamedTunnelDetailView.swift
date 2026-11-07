@@ -43,11 +43,11 @@ struct NamedTunnelDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(spacing: Spacing.lg) {
                 IconBadge(systemName: "cloud.fill", color: statusColor)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(tunnel.name)
                         .font(.title2)
                         .fontWeight(.semibold)
@@ -77,7 +77,7 @@ struct NamedTunnelDetailView: View {
     }
 
     private var statusBadges: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             badge(text: tunnel.status.rawValue, tint: statusColor)
 
             if tunnel.status == .running {
@@ -104,13 +104,13 @@ struct NamedTunnelDetailView: View {
     }
 
     private func badge(text: String, icon: String? = nil, tint: Color) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.xs) {
             if let icon { Image(systemName: icon) }
             Text(text)
         }
         .font(.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.xs)
         .background(tint.opacity(0.2))
         .foregroundStyle(tint)
         .clipShape(Capsule())
@@ -118,7 +118,7 @@ struct NamedTunnelDetailView: View {
 
     @ViewBuilder
     private var actionRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             switch tunnel.status {
             case .stopped, .error:
                 if tunnel.runSafety == .managedElsewhere {
@@ -130,7 +130,7 @@ struct NamedTunnelDetailView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
-                    .tint(.orange)
+                    .tint(Theme.Colors.statusWarning)
                     .disabled(!appState.tunnelManager.isCloudflaredInstalled)
                     .help("Add this Mac as another connector for the tunnel")
                 } else {
@@ -161,7 +161,7 @@ struct NamedTunnelDetailView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
-                .tint(.red)
+                .tint(Theme.Colors.danger)
             }
         }
     }
@@ -172,7 +172,7 @@ struct NamedTunnelDetailView: View {
         LazyVGrid(columns: [
             GridItem(.flexible(), alignment: .topLeading),
             GridItem(.flexible(), alignment: .topLeading)
-        ], spacing: 16) {
+        ], spacing: Spacing.xl) {
             metaItem(label: "Tunnel ID", value: tunnel.tunnelID, monospaced: true)
             metaItem(label: "Ingress Source", value: ingressSourceLabel)
             if let created = tunnel.createdAt {
@@ -199,7 +199,7 @@ struct NamedTunnelDetailView: View {
     }
 
     private func metaItem(label: String, value: String, monospaced: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -214,11 +214,11 @@ struct NamedTunnelDetailView: View {
     // MARK: - Ingress
 
     private var ingressSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             Text("Ingress Rules")
                 .font(.headline)
 
-            VStack(spacing: 4) {
+            VStack(spacing: Spacing.xs) {
                 ForEach(Array(tunnel.ingressRules.enumerated()), id: \.offset) { _, rule in
                     IngressRuleDetailRow(rule: rule)
                 }
@@ -229,20 +229,20 @@ struct NamedTunnelDetailView: View {
     // MARK: - Edge Connections
 
     private var edgeConnectionsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
                 Text("Edge Connections")
                     .font(.headline)
                 Text("\(tunnel.edgeConnections.count)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, Spacing.sm)
+                    .padding(.vertical, Spacing.xxs)
                     .background(Capsule().fill(Color.secondary.opacity(0.15)))
                 Spacer()
             }
 
-            VStack(spacing: 4) {
+            VStack(spacing: Spacing.xs) {
                 ForEach(tunnel.edgeConnections, id: \.id) { conn in
                     HStack(spacing: 10) {
                         StatusDot(
@@ -263,8 +263,8 @@ struct NamedTunnelDetailView: View {
                         }
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color(nsColor: .textBackgroundColor))
+                    .padding(.vertical, Spacing.sm)
+                    .background(Theme.Colors.surfaceField)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
             }
@@ -276,9 +276,9 @@ struct NamedTunnelDetailView: View {
     private var managedElsewhereExplanation: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lock.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Colors.statusWarning)
                 .font(.title3)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("This tunnel is managed by another origin")
                     .font(.subheadline.weight(.semibold))
                 Text("It has active edge connections from other machines and no local ingress configuration. Running it here adds this Mac as another connector, which can split traffic between origins. Use Run Anyway only if that is intentional.")
@@ -287,14 +287,14 @@ struct NamedTunnelDetailView: View {
             }
             Spacer()
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.08)))
+        .padding(Spacing.lg)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.Colors.statusWarning.opacity(0.08)))
     }
 
     // MARK: - Logs
 
     private var logsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
                 Text("Logs")
                     .font(.headline)
@@ -329,7 +329,7 @@ struct NamedTunnelDetailView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
-                        .background(Color(nsColor: .textBackgroundColor))
+                        .background(Theme.Colors.surfaceField)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
                     NamedTunnelLogView(tunnel: tunnel)

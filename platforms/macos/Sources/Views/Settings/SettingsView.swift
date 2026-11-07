@@ -60,7 +60,7 @@ struct SettingsView: View {
                     VStack(spacing: 0) {
                         SettingsRowContainer {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: Spacing.xxs) {
                                     Text("PortKiller \(AppInfo.versionString)")
                                         .fontWeight(.medium)
                                     if let lastCheck = updateManager.lastUpdateCheckDate {
@@ -112,7 +112,7 @@ struct SettingsView: View {
                     VStack(spacing: 0) {
                         SettingsRowContainer {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: Spacing.xxs) {
                                     Text("Show Sponsors Window")
                                         .fontWeight(.medium)
                                     Text("How often to display the sponsors window")
@@ -138,7 +138,7 @@ struct SettingsView: View {
 
                         SettingsRowContainer {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: Spacing.xxs) {
                                     Text("View Sponsors")
                                         .fontWeight(.medium)
                                     Text("See all current supporters")
@@ -161,7 +161,7 @@ struct SettingsView: View {
                     VStack(spacing: 0) {
                         SettingsRowContainer {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: Spacing.xxs) {
                                     Text("Developer")
                                         .fontWeight(.medium)
                                     Text("productdevbook")
@@ -196,7 +196,7 @@ struct SettingsView: View {
             .padding(28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Colors.surfaceWindow)
         .task {
             // Periodically check permissions while view is visible
             // Task automatically cancels when view disappears

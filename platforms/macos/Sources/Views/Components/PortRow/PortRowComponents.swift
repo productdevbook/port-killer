@@ -33,7 +33,7 @@ struct PortNumberDisplay: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.xs) {
             Text(String(port))
                 .font(font)
                 .fontWeight(fontWeight)
@@ -42,7 +42,7 @@ struct PortNumberDisplay: View {
             if showLabel, let name = appState.customization(for: port)?.name {
                 Text(name)
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Colors.statusWarning)
                     .lineLimit(1)
             }
         }
@@ -59,16 +59,16 @@ struct PortStatusBadges: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Spacing.xs) {
             if appState.isFavorite(portNumber) {
                 Image(systemName: "star.fill")
                     .font(fontSize)
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(Theme.Colors.favorite)
             }
             if appState.isWatching(portNumber) {
                 Image(systemName: "eye.fill")
                     .font(fontSize)
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.watched)
             }
         }
     }
@@ -84,7 +84,7 @@ struct PortProcessInfo: View {
     var showIcon: Bool = true
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             if showIcon {
                 Image(systemName: processType.icon)
                     .font(.caption)
@@ -121,7 +121,7 @@ struct PortTypeBadge: View {
                 .font(font)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
-                .background(Color.gray.opacity(0.15))
+                .background(Theme.Colors.neutral.opacity(0.15))
                 .foregroundStyle(.secondary)
                 .clipShape(Capsule())
         }
@@ -145,7 +145,7 @@ struct PortKillButton: View {
                 }
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.Colors.statusError)
             }
             .buttonStyle(.plain)
             .help("Kill process")
@@ -154,7 +154,7 @@ struct PortKillButton: View {
                 onRemove()
             } label: {
                 Image(systemName: "trash")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.Colors.statusError)
             }
             .buttonStyle(.plain)
             .help("Remove from list")
@@ -175,7 +175,7 @@ struct PortRowActions: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             if showFavorite {
                 FavoriteButton(portNumber: port.port)
             }

@@ -46,7 +46,7 @@ struct MenuBarPortForwardRow: View {
             .opacity(isHovered ? 1 : 0.6)
             .disabled(connection.portForwardStatus == .connecting || connection.proxyStatus == .connecting)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg).padding(.vertical, Spacing.md)
         .background(isHovered ? Color.primary.opacity(0.05) : Color.clear)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }

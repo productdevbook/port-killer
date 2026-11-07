@@ -10,7 +10,7 @@ struct AutoKillSettingsSection: View {
         SettingsGroup("Auto-Kill Rules", icon: "clock.badge.xmark") {
             VStack(spacing: 0) {
                 SettingsRowContainer {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Automatically kill processes after a timeout")
                             .fontWeight(.medium)
                         Text("Rules are checked on each port scan cycle")
@@ -72,13 +72,13 @@ struct AutoKillSettingsSection: View {
     private func ruleRow(_ rule: AutoKillRule) -> some View {
         SettingsRowContainer {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    HStack(spacing: Spacing.sm) {
                         StatusDot(color: rule.isEnabled ? Theme.Colors.statusSuccess : .secondary)
                         Text(rule.name.isEmpty ? "Unnamed Rule" : rule.name)
                             .fontWeight(.medium)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.md) {
                         if !rule.processPattern.isEmpty {
                             Text("Process: \(rule.processPattern)")
                         }
@@ -93,7 +93,7 @@ struct AutoKillSettingsSection: View {
 
                 Spacer()
 
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.md) {
                     Button {
                         editingRule = rule
                     } label: {
@@ -105,7 +105,7 @@ struct AutoKillSettingsSection: View {
                         rules.removeAll { $0.id == rule.id }
                     } label: {
                         Image(systemName: "trash")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.Colors.statusError)
                     }
                     .buttonStyle(.plain)
                 }

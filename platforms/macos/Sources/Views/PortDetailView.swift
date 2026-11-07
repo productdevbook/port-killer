@@ -68,11 +68,11 @@ struct PortDetailView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(spacing: Spacing.lg) {
                 IconBadge(systemName: port.processType.icon, color: port.processType.color)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
                     PortNameField(port: port)
 
                     Text("Port \(String(port.port))")
@@ -83,38 +83,38 @@ struct PortDetailView: View {
                 Spacer()
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 Text(port.processType.rawValue)
                     .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.xs)
                     .background(port.processType.color.opacity(0.2))
                     .foregroundStyle(port.processType.color)
                     .clipShape(Capsule())
 
                 if appState.isFavorite(port.port) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Image(systemName: "star.fill")
                         Text("Favorite")
                     }
                     .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.yellow.opacity(0.2))
-                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.xs)
+                    .background(Theme.Colors.favorite.opacity(0.2))
+                    .foregroundStyle(Theme.Colors.favorite)
                     .clipShape(Capsule())
                 }
 
                 if appState.isWatching(port.port) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Image(systemName: "eye.fill")
                         Text("Watching")
                     }
                     .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.blue.opacity(0.2))
-                    .foregroundStyle(.blue)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.xs)
+                    .background(Theme.Colors.info.opacity(0.2))
+                    .foregroundStyle(Theme.Colors.info)
                     .clipShape(Capsule())
                 }
 
@@ -124,11 +124,11 @@ struct PortDetailView: View {
     }
 
     private var detailsGrid: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
             LazyVGrid(columns: [
                 GridItem(.flexible()),
                 GridItem(.flexible())
-            ], alignment: .leading, spacing: 16) {
+            ], alignment: .leading, spacing: Spacing.xl) {
                 DetailRow(title: "Port", value: String(port.port))
                 DetailRow(title: "Process", value: port.processName)
                 DetailRow(title: "PID", value: String(port.pid))
@@ -148,26 +148,26 @@ struct PortDetailView: View {
     }
 
     private var exposuresSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "globe").foregroundStyle(.orange)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            HStack(spacing: Spacing.sm) {
+                Image(systemName: "globe").foregroundStyle(Theme.Colors.statusWarning)
                 Text("Exposed via Cloudflare Tunnel")
                     .font(.headline)
                 Spacer()
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
                 ForEach(exposures, id: \.publicURL) { exposure in
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.md) {
                         Button {
                             if let url = URL(string: exposure.publicURL) {
                                 NSWorkspace.shared.open(url)
                             }
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: Spacing.xs) {
                                 Text(exposure.publicURL)
                                     .font(.system(.body, design: .monospaced))
-                                    .foregroundStyle(.blue)
+                                    .foregroundStyle(Theme.Colors.info)
                                 Image(systemName: "arrow.up.forward.app")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
@@ -191,8 +191,8 @@ struct PortDetailView: View {
                         .help("Copy URL")
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color(nsColor: .textBackgroundColor))
+                    .padding(.vertical, Spacing.sm)
+                    .background(Theme.Colors.surfaceField)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
             }
@@ -200,7 +200,7 @@ struct PortDetailView: View {
     }
 
     private var commandSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
                 Text("Command")
                     .font(.headline)
@@ -222,19 +222,19 @@ struct PortDetailView: View {
                 .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-                .padding(12)
+                .padding(Spacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(nsColor: .textBackgroundColor))
+                .background(Theme.Colors.surfaceField)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 
     private var actionsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
             Text("Actions")
                 .font(.headline)
 
-            VStack(spacing: 8) {
+            VStack(spacing: Spacing.md) {
                 FavoriteWatchButtons(portNumber: port.port, style: .labeled)
 
                 // Tunnel section
@@ -248,7 +248,7 @@ struct PortDetailView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .tint(Theme.Colors.danger)
                 }
             }
         }

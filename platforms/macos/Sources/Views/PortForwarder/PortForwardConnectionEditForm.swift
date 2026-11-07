@@ -38,15 +38,15 @@ struct PortForwardConnectionEditForm: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
             // Error message and Restart button
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.lg) {
                 if let error = connection.lastError {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                     Text(error)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                         .lineLimit(2)
                 }
 
@@ -109,7 +109,7 @@ struct PortForwardConnectionEditForm: View {
 
                 GridRow {
                     Text("Ports").foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.md) {
                         TextField("", value: $localPort, format: .number.grouping(.never))
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 70)
@@ -124,7 +124,7 @@ struct PortForwardConnectionEditForm: View {
 
                 GridRow {
                     Text("Proxy").foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    HStack(spacing: 12) {
+                    HStack(spacing: Spacing.lg) {
                         Toggle("", isOn: $proxyEnabled)
                             .toggleStyle(.switch)
                             .labelsHidden()
@@ -146,7 +146,7 @@ struct PortForwardConnectionEditForm: View {
 
                 GridRow {
                     Text("Options").foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    HStack(spacing: 16) {
+                    HStack(spacing: Spacing.xl) {
                         Toggle("Enabled", isOn: $isEnabled)
                             .onChange(of: isEnabled) { save() }
                         Toggle("Auto Reconnect", isOn: $autoReconnect)
@@ -157,7 +157,7 @@ struct PortForwardConnectionEditForm: View {
 
                 GridRow {
                     Text("Notifications").foregroundStyle(.secondary).frame(width: 80, alignment: .trailing)
-                    HStack(spacing: 16) {
+                    HStack(spacing: Spacing.xl) {
                         Toggle("On Connect", isOn: $notifyOnConnect)
                             .onChange(of: notifyOnConnect) { save() }
                         Toggle("On Disconnect", isOn: $notifyOnDisconnect)

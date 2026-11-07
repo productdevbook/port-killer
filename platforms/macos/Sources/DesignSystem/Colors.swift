@@ -26,6 +26,14 @@ enum Theme {
         static let favorite = Color.yellow
         /// Links and interactive URLs.
         static let link = Color.blue
+        /// Informational accents (hints, mapping arrows, neutral icons that need color).
+        static let info = Color.blue
+        /// Watched ports (eye icon, badges).
+        static let watched = Color.blue
+        /// Sponsors (heart).
+        static let sponsor = Color.pink
+        /// Neutral, de-emphasized fills and icons.
+        static let neutral = Color.gray
 
         // MARK: Surfaces (NSColor bridges, centralized here)
 

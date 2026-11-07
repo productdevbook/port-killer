@@ -33,7 +33,7 @@ struct NamespacePanel: View {
                 .disabled(state == .loading)
                 .help("Refresh namespaces")
             }
-            .padding(12)
+            .padding(Spacing.lg)
 
             Divider()
 
@@ -47,15 +47,15 @@ struct NamespacePanel: View {
                     Spacer()
                 }
             } else if case .error(let msg) = state {
-                VStack(spacing: 8) {
+                VStack(spacing: Spacing.md) {
                     Spacer()
                     Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Colors.statusWarning)
                     Text(msg)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    HStack(spacing: 8) {
+                    HStack(spacing: Spacing.md) {
                         Button("Retry", action: onRefresh)
                             .buttonStyle(.bordered)
                         Button("Add Custom") {
@@ -79,8 +79,8 @@ struct NamespacePanel: View {
                                         .font(.system(.body, design: .monospaced))
                                     Spacer()
                                 }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.vertical, Spacing.md)
                                 .background(selectedNamespace?.id == ns.id ? Color.accentColor.opacity(0.2) : Color.clear)
                             }
                             .buttonStyle(.plain)

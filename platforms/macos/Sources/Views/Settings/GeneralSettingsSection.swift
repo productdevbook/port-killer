@@ -21,7 +21,7 @@ struct GeneralSettingsSection: View {
         SettingsGroup("General", icon: "gearshape.fill") {
             SettingsRowContainer {
                 LaunchAtLogin.Toggle {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Launch at Login")
                             .fontWeight(.medium)
                         Text("Start PortKiller when you log in")
@@ -55,7 +55,7 @@ struct GeneralSettingsSection: View {
 
             SettingsRowContainer {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Refresh every")
                             .fontWeight(.medium)
                         Text("How often the port list is scanned (with pkd running, changes show at once)")

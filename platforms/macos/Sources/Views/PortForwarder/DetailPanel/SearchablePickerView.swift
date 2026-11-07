@@ -21,7 +21,7 @@ struct SearchablePickerView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Search field
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                 TextField(placeholder, text: $searchText)
@@ -37,8 +37,8 @@ struct SearchablePickerView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(8)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .padding(Spacing.md)
+            .background(Theme.Colors.surfaceCard)
 
             Divider()
 
@@ -54,7 +54,7 @@ struct SearchablePickerView: View {
                 }
                 .padding()
             } else if filteredItems.isEmpty {
-                VStack(spacing: 8) {
+                VStack(spacing: Spacing.md) {
                     if items.isEmpty {
                         Text("No items")
                             .foregroundStyle(.secondary)
@@ -76,7 +76,7 @@ struct SearchablePickerView: View {
                                 HStack {
                                     if item == selection {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(.blue)
+                                            .foregroundStyle(Theme.Colors.info)
                                             .frame(width: 16)
                                     } else {
                                         Color.clear.frame(width: 16)
@@ -86,7 +86,7 @@ struct SearchablePickerView: View {
                                     Spacer()
                                 }
                                 .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
+                                .padding(.vertical, Spacing.sm)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -108,10 +108,10 @@ struct SearchablePickerView: View {
                     Text("Refresh")
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .padding(.vertical, Spacing.sm)
             }
             .buttonStyle(.plain)
-            .background(Color(nsColor: .controlBackgroundColor))
+            .background(Theme.Colors.surfaceCard)
         }
         .frame(width: 220)
         .onAppear {

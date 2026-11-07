@@ -28,7 +28,7 @@ struct SettingsGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -37,7 +37,7 @@ struct SettingsGroup<Content: View>: View {
             }
 
             content
-                .background(Color(nsColor: .controlBackgroundColor))
+                .background(Theme.Colors.surfaceCard)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
@@ -57,7 +57,7 @@ struct SettingsRowContainer<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, Spacing.lg)
     }
 }
 
@@ -72,7 +72,7 @@ struct SettingsToggleRow: View {
     var body: some View {
         SettingsRowContainer {
             Toggle(isOn: $isOn) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(title)
                         .fontWeight(.medium)
                     Text(subtitle)
@@ -97,13 +97,13 @@ struct SettingsButtonRow: View {
     var body: some View {
         Button(action: action) {
             SettingsRowContainer {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.lg) {
                     Image(systemName: icon)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                         .frame(width: 24)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(title)
                             .fontWeight(.medium)
                         Text(subtitle)
@@ -135,13 +135,13 @@ struct SettingsLinkRow: View {
     var body: some View {
         Link(destination: URL(string: url)!) {
             SettingsRowContainer {
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.lg) {
                     Image(systemName: icon)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                         .frame(width: 24)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(title)
                             .fontWeight(.medium)
                         Text(subtitle)

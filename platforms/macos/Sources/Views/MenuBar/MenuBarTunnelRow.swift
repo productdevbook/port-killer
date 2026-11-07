@@ -16,7 +16,7 @@ struct MenuBarTunnelRow: View {
             if let url = tunnel.tunnelURL {
                 Text(url.shortenedTunnelURL)
                     .font(.caption)
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(Theme.Colors.info)
                     .lineLimit(1)
             } else if tunnel.status == .starting {
                 Text("Starting...")
@@ -25,7 +25,7 @@ struct MenuBarTunnelRow: View {
             } else if tunnel.status == .error {
                 Text("Error")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.Colors.statusError)
             }
 
             Spacer()
@@ -55,12 +55,12 @@ struct MenuBarTunnelRow: View {
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.Colors.statusError)
             }
             .buttonStyle(.plain)
             .opacity(isHovered ? 1 : 0.6)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg).padding(.vertical, Spacing.md)
         .background(isHovered ? Color.primary.opacity(0.05) : Color.clear)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }

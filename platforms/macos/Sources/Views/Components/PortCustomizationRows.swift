@@ -57,7 +57,7 @@ struct PortDescriptionEditor: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
                 Text("Description")
                     .font(.headline)
@@ -76,8 +76,8 @@ struct PortDescriptionEditor: View {
                 .focused($focused)
                 .font(.body)
                 .frame(minHeight: 64, maxHeight: 140)
-                .padding(6)
-                .background(Color(nsColor: .textBackgroundColor))
+                .padding(Spacing.sm)
+                .background(Theme.Colors.surfaceField)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topLeading) {
                     if draft.isEmpty {
@@ -87,13 +87,13 @@ struct PortDescriptionEditor: View {
                             .font(.body)
                             .foregroundStyle(.tertiary)
                             .padding(.leading, 11)
-                            .padding(.top, 6)
+                            .padding(.top, Spacing.sm)
                             .allowsHitTesting(false)
                     }
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
+                        .strokeBorder(Theme.Colors.border, lineWidth: 0.5)
                 )
                 .onChange(of: focused) { _, isFocused in
                     // Persist when focus leaves the editor.
@@ -126,17 +126,17 @@ struct PortFolderRow: View {
     private var hasOverride: Bool { appState.customization(for: port.port)?.folder != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(hasOverride ? "Folder" : "Folder (detected)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 if let folder = effectiveFolder {
                     Button {
                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)])
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Spacing.xs) {
                             Image(systemName: "folder")
                             Text(folder)
                                 .font(.system(.body, design: .monospaced))
@@ -191,7 +191,7 @@ struct PortTypePicker: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text("Type")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -225,7 +225,7 @@ struct DetailRow: View {
     let value: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -10,7 +10,7 @@ struct EmptySelectionView: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, Spacing.md)
 
             Divider()
 

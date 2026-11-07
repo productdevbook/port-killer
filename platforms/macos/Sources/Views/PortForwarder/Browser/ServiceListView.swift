@@ -20,7 +20,7 @@ struct ServiceListView: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, Spacing.md)
 
             Divider()
 
@@ -38,15 +38,15 @@ struct ServiceListView: View {
                     }
 
                 case .error(let message):
-                    VStack(spacing: 8) {
+                    VStack(spacing: Spacing.md) {
                         Spacer()
                         Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Colors.statusWarning)
                         Text(message)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, Spacing.md)
                         Spacer()
                     }
 
@@ -81,7 +81,7 @@ struct ServiceListView: View {
                                     )
                                 }
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, Spacing.xs)
                         }
                     }
                 }
@@ -104,11 +104,11 @@ struct ServiceRow: View {
                 Image(systemName: "server.rack")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(service.name)
                         .font(.system(.body, design: .monospaced))
                         .lineLimit(1)
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Text(service.type)
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
@@ -122,7 +122,7 @@ struct ServiceRow: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, Spacing.sm)
             .background(isSelected ? Color.accentColor.opacity(0.2) : Color.clear)
             .contentShape(Rectangle())
         }

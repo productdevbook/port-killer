@@ -8,7 +8,7 @@ struct AddCustomNamespaceSheet: View {
     let onAdd: ([String]) -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Spacing.xl) {
             Text("Add Custom Namespace")
                 .font(.headline)
 

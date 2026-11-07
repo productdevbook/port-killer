@@ -15,7 +15,7 @@ struct ServicePanel: View {
                 Text("\(services.count)")
                     .foregroundStyle(.secondary)
             }
-            .padding(12)
+            .padding(Spacing.lg)
 
             Divider()
 
@@ -50,8 +50,8 @@ struct ServicePanel: View {
                                     }
                                     Spacer()
                                 }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.vertical, Spacing.md)
                                 .background(selectedService?.id == svc.id ? Color.accentColor.opacity(0.2) : Color.clear)
                             }
                             .buttonStyle(.plain)

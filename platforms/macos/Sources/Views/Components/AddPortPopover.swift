@@ -36,7 +36,7 @@ struct AddPortPopover: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
             Text(title)
                 .font(.headline)
 
@@ -50,7 +50,7 @@ struct AddPortPopover: View {
                 }
 
             if let port = parsedPort {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     if appState.isRefreshingManually {
                         ProgressView()
                             .controlSize(.small)
@@ -61,13 +61,13 @@ struct AddPortPopover: View {
                             "Port \(port) is in use by \(listener.processName) (PID \(listener.pid))",
                             systemImage: "exclamationmark.circle.fill"
                         )
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.Colors.statusWarning)
                     } else {
                         Label(
                             "No TCP listener on port \(port)",
                             systemImage: "checkmark.circle.fill"
                         )
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Theme.Colors.statusSuccess)
                     }
                 }
                 .font(.caption)
@@ -75,14 +75,14 @@ struct AddPortPopover: View {
             }
 
             if mode == .watch {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Spacing.md) {
                     Toggle("Notify when port starts", isOn: $notifyOnStart)
                         .toggleStyle(.checkbox)
 
                     Toggle("Notify when port stops", isOn: $notifyOnStop)
                         .toggleStyle(.checkbox)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Spacing.xs)
             }
 
             HStack {

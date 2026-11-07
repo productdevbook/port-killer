@@ -7,7 +7,7 @@ struct PortForwarderToolbar: View {
     @Binding var discoveryManager: KubernetesDiscoveryManager?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Spacing.lg) {
             // Search field
             HStack {
                 Image(systemName: "magnifyingglass")
@@ -24,8 +24,8 @@ struct PortForwarderToolbar: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(6)
-            .background(Color(nsColor: .textBackgroundColor))
+            .padding(Spacing.sm)
+            .background(Theme.Colors.surfaceField)
             .cornerRadius(6)
             .frame(maxWidth: 200)
 
@@ -92,7 +92,7 @@ struct PortForwarderToolbar: View {
             .buttonStyle(.bordered)
             .disabled(!DependencyChecker.shared.allRequiredInstalled)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
     }
 }

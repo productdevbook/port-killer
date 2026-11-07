@@ -6,9 +6,9 @@ struct TunnelStatusBadge: View {
     let onStop: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             // Main content area
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 // Status indicator
                 StatusDot(color: tunnel.status.color)
 
@@ -25,10 +25,10 @@ struct TunnelStatusBadge: View {
                         .foregroundStyle(.secondary)
                 } else if tunnel.status == .error {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                     Text(tunnel.lastError ?? "Tunnel error")
                         .font(.body)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.statusError)
                         .lineLimit(1)
                 }
             }
@@ -54,8 +54,8 @@ struct TunnelStatusBadge: View {
             .buttonStyle(.borderless)
             .help(tunnel.status == .error ? "Dismiss" : "Stop tunnel")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
         .frame(maxWidth: .infinity)
         .background {
             RoundedRectangle(cornerRadius: Radius.sm)

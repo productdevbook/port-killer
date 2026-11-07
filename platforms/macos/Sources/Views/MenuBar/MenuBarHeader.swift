@@ -12,10 +12,10 @@ struct MenuBarHeader: View {
     let portCount: Int
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             Image(systemName: "network")
                 .foregroundStyle(.secondary)
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.tertiary)
                     .font(.caption)
@@ -30,19 +30,19 @@ struct MenuBarHeader: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Spacing.sm)
+            .padding(.vertical, Spacing.xs)
             .background(.quaternary)
             .cornerRadius(6)
             Text("\(portCount)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 5)
-                .padding(.vertical, 2)
+                .padding(.vertical, Spacing.xxs)
                 .background(.tertiary.opacity(0.3))
                 .clipShape(Capsule())
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, Spacing.md)
     }
 }

@@ -49,14 +49,14 @@ struct MenuBarActions: View {
                         confirmingKillAll = false
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .tint(Theme.Colors.danger)
                     .controlSize(.small)
                     Button("Cancel") { confirmingKillAll = false }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.sm)
             } else {
                 MenuItemButton(title: "Kill All", icon: "xmark.circle", shortcut: "K", isDestructive: true) {
                     confirmingKillAll = true
@@ -65,7 +65,7 @@ struct MenuBarActions: View {
             }
 
             Divider()
-                .padding(.vertical, 4)
+                .padding(.vertical, Spacing.xs)
 
             MenuItemButton(title: "Open PortKiller", icon: "macwindow", shortcut: "O") {
                 openWindow(id: "main")
@@ -88,7 +88,7 @@ struct MenuBarActions: View {
                 NSApplication.shared.terminate(nil)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 }
 
@@ -106,7 +106,7 @@ struct MenuItemButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
                     .frame(width: 16)
                     .foregroundStyle(isDestructive ? .red : .primary)
@@ -119,8 +119,8 @@ struct MenuItemButton: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.sm)
             .contentShape(Rectangle())
             .background(isHovered ? Color.accentColor : Color.clear)
             .foregroundStyle(isHovered ? .white : .primary)

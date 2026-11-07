@@ -23,12 +23,12 @@ struct PermissionsSection: View {
             VStack(spacing: 0) {
                 // Accessibility Permission
                 SettingsRowContainer {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Spacing.lg) {
                         Image(systemName: hasAccessibility ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                             .font(.title2)
                             .foregroundStyle(hasAccessibility ? .green : .orange)
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Accessibility")
                                 .fontWeight(.medium)
                             Text(hasAccessibility ? "Permission granted" : "Required for global shortcuts")
@@ -41,10 +41,10 @@ struct PermissionsSection: View {
                         if hasAccessibility {
                             Text("Granted")
                                 .font(.caption)
-                                .foregroundStyle(.green)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(.green.opacity(0.1))
+                                .foregroundStyle(Theme.Colors.statusSuccess)
+                                .padding(.horizontal, Spacing.md)
+                                .padding(.vertical, Spacing.xs)
+                                .background(Theme.Colors.statusSuccess.opacity(0.1))
                                 .clipShape(Capsule())
                         } else {
                             Button("Grant Access") {
@@ -60,12 +60,12 @@ struct PermissionsSection: View {
 
                 // Notification Permission
                 SettingsRowContainer {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Spacing.lg) {
                         Image(systemName: notificationStatusIcon)
                             .font(.title2)
                             .foregroundStyle(notificationStatusColor)
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Notifications")
                                 .fontWeight(.medium)
                             Text(notificationStatusText)
@@ -78,10 +78,10 @@ struct PermissionsSection: View {
                         if notificationStatus == .authorized {
                             Text("Enabled")
                                 .font(.caption)
-                                .foregroundStyle(.green)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(.green.opacity(0.1))
+                                .foregroundStyle(Theme.Colors.statusSuccess)
+                                .padding(.horizontal, Spacing.md)
+                                .padding(.vertical, Spacing.xs)
+                                .background(Theme.Colors.statusSuccess.opacity(0.1))
                                 .clipShape(Capsule())
                         } else if notificationStatus == .notDetermined {
                             Button("Enable") {

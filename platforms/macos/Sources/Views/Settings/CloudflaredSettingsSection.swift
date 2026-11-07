@@ -25,7 +25,7 @@ struct CloudflaredSettingsSection: View {
             VStack(spacing: 0) {
                 SettingsRowContainer {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Tunnel protocol")
                                 .fontWeight(.medium)
                             Text("Choose how cloudflared connects to Cloudflare (applies to new tunnels)")
@@ -57,17 +57,17 @@ struct CloudflaredSettingsSection: View {
                             Spacer()
 
                             if effectivePath != nil {
-                                HStack(spacing: 4) {
+                                HStack(spacing: Spacing.xs) {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.green)
+                                        .foregroundStyle(Theme.Colors.statusSuccess)
                                     Text("Installed")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                             } else {
-                                HStack(spacing: 4) {
+                                HStack(spacing: Spacing.xs) {
                                     Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(.red)
+                                        .foregroundStyle(Theme.Colors.statusError)
                                     Text("Not found")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
@@ -75,7 +75,7 @@ struct CloudflaredSettingsSection: View {
                             }
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: Spacing.md) {
                             TextField("Custom path (leave empty for auto)", text: $pathInput)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(.caption, design: .monospaced))
@@ -101,7 +101,7 @@ struct CloudflaredSettingsSection: View {
                         }
 
                         if let path = effectivePath {
-                            HStack(spacing: 4) {
+                            HStack(spacing: Spacing.xs) {
                                 Text("Using:")
                                     .font(.caption)
                                     .foregroundStyle(.tertiary)
@@ -110,7 +110,7 @@ struct CloudflaredSettingsSection: View {
                                     .foregroundStyle(.secondary)
                                 Text(service.isUsingCustomPath ? "(custom)" : "(auto)")
                                     .font(.caption2)
-                                    .foregroundStyle(service.isUsingCustomPath ? Color.orange : Color.gray)
+                                    .foregroundStyle(service.isUsingCustomPath ? Theme.Colors.statusWarning : Theme.Colors.neutral)
                             }
                         }
                     }

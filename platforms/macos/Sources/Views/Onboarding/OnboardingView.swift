@@ -26,7 +26,7 @@ struct OnboardingView: View {
             // Navigation
             HStack {
                 // Step indicators
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     ForEach(0..<totalSteps, id: \.self) { step in
                         Circle()
                             .fill(step == currentStep ? Color.accentColor : Color.secondary.opacity(0.3))
@@ -36,7 +36,7 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                HStack(spacing: 12) {
+                HStack(spacing: Spacing.lg) {
                     if currentStep > 0 {
                         Button("Back") {
                             withAnimation(.easeInOut(duration: 0.2)) {

@@ -42,13 +42,13 @@ struct ConnectionLogsSection: View {
                     .help("Clear Logs")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Spacing.xl)
             .padding(.vertical, 10)
 
             Divider()
 
             if connection.logs.isEmpty {
-                VStack(spacing: 8) {
+                VStack(spacing: Spacing.md) {
                     Spacer()
                     Image(systemName: "text.alignleft")
                         .font(.system(size: 24))
@@ -61,9 +61,9 @@ struct ConnectionLogsSection: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 2) {
+                        LazyVStack(alignment: .leading, spacing: Spacing.xxs) {
                             ForEach(connection.logs) { log in
-                                HStack(alignment: .top, spacing: 8) {
+                                HStack(alignment: .top, spacing: Spacing.md) {
                                     Text(Self.dateFormatter.string(from: log.timestamp))
                                         .font(.system(.caption, design: .monospaced))
                                         .foregroundStyle(.tertiary)
@@ -83,7 +83,7 @@ struct ConnectionLogsSection: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                        .padding(Spacing.lg)
                     }
                     .onChange(of: connection.logs.count) {
                         if let lastLog = connection.logs.last {

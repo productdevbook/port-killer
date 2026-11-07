@@ -80,7 +80,7 @@ struct NamedTunnelsSection: View {
     // MARK: - Subviews
 
     private func sectionLabel(_ title: String, count: Int) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.sm) {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -90,9 +90,9 @@ struct NamedTunnelsSection: View {
                 .foregroundStyle(.tertiary)
             Spacer()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Spacing.lg)
         .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.bottom, Spacing.xs)
     }
 
     private var managedElsewhereGroup: some View {
@@ -102,7 +102,7 @@ struct NamedTunnelsSection: View {
                     managedElsewhereExpanded.toggle()
                 }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -116,9 +116,9 @@ struct NamedTunnelsSection: View {
                         .foregroundStyle(.tertiary)
                     Spacer()
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Spacing.lg)
                 .padding(.top, 10)
-                .padding(.bottom, 4)
+                .padding(.bottom, Spacing.xs)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -133,11 +133,11 @@ struct NamedTunnelsSection: View {
     }
 
     private func placeholderMessage(icon: String, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Spacing.lg) {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(title).font(.subheadline)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
@@ -150,7 +150,7 @@ struct NamedTunnelsSection: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "person.crop.circle.badge.exclamationmark")
                 .font(.title3)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Colors.statusWarning)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Cloudflare account login not found")
                     .font(.caption.weight(.semibold))
@@ -160,13 +160,13 @@ struct NamedTunnelsSection: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Spacing.lg)
         .padding(.vertical, 10)
-        .background(Color.orange.opacity(0.08))
+        .background(Theme.Colors.statusWarning.opacity(0.08))
     }
 
     private var discoveringRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.md) {
             ProgressView().controlSize(.small)
             Text("Discovering tunnels…")
                 .font(.callout)
@@ -195,7 +195,7 @@ struct NamedTunnelRow: View {
         HStack(spacing: 10) {
             statusDot
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(tunnel.name)
                     .font(.body)
                     .lineLimit(1)
@@ -213,8 +213,8 @@ struct NamedTunnelRow: View {
 
             trailingControl
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
         .background(rowBackground)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -244,20 +244,20 @@ struct NamedTunnelRow: View {
     private var subtitle: some View {
         let routes = tunnel.ingressRules.compactMap { $0.publicURL }
         if tunnel.status == .error, let error = tunnel.lastError {
-            Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
+            Text(error).font(.caption).foregroundStyle(Theme.Colors.statusError).lineLimit(1)
         } else if tunnel.status == .starting {
             Text("Starting…").font(.caption).foregroundStyle(.secondary)
         } else if tunnel.runSafety == .managedElsewhere {
             HStack(spacing: 3) {
                 Image(systemName: "lock.fill")
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Colors.statusWarning)
                 Text("Managed elsewhere")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         } else if let first = routes.first {
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 Text(first)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -298,7 +298,7 @@ struct NamedTunnelRow: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(.red)
+            .tint(Theme.Colors.danger)
             .help("Stop this tunnel")
         }
     }

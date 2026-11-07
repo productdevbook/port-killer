@@ -29,13 +29,13 @@ struct MenuBarNamedTunnelRow: View {
             if tunnel.status == .running {
                 Text("\(tunnel.activeConnectionCount)")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.Colors.statusSuccess)
                     .help("\(tunnel.activeConnectionCount) active edge connections")
             }
 
             trailingControls
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
+        .padding(.horizontal, Spacing.lg).padding(.vertical, Spacing.sm)
         .background(isHovered ? Color.primary.opacity(0.05) : Color.clear)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
@@ -47,7 +47,7 @@ struct MenuBarNamedTunnelRow: View {
         if tunnel.runSafety == .managedElsewhere {
             Text("Managed elsewhere")
                 .font(.caption2)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Colors.statusWarning)
         } else if tunnel.status == .starting {
             Text("Starting…").font(.caption2).foregroundStyle(.secondary)
         } else if tunnel.status == .running {
@@ -74,7 +74,7 @@ struct MenuBarNamedTunnelRow: View {
                     Image(systemName: "play.fill").font(.caption)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.green)
+                .foregroundStyle(Theme.Colors.statusSuccess)
                 .opacity(isHovered ? 1 : 0.7)
                 .help("Run tunnel")
             }
@@ -84,7 +84,7 @@ struct MenuBarNamedTunnelRow: View {
             Button {
                 state.namedTunnelManager.stop(tunnel)
             } label: {
-                Image(systemName: "stop.fill").font(.caption).foregroundStyle(.red)
+                Image(systemName: "stop.fill").font(.caption).foregroundStyle(Theme.Colors.statusError)
             }
             .buttonStyle(.plain)
             .opacity(isHovered ? 1 : 0.7)

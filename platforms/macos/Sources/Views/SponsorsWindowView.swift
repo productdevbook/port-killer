@@ -6,7 +6,7 @@ struct SponsorsPageView: View {
     @Bindable var sponsorManager: SponsorManager
 
     private let columns = [
-        GridItem(.adaptive(minimum: 80, maximum: 100), spacing: 16)
+        GridItem(.adaptive(minimum: 80, maximum: 100), spacing: Spacing.xl)
     ]
 
     private var activeSponsors: [Sponsor] {
@@ -19,14 +19,14 @@ struct SponsorsPageView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: Spacing.xxl) {
                 // Header
-                HStack(spacing: 16) {
+                HStack(spacing: Spacing.xl) {
                     Image(systemName: "heart.fill")
                         .font(.system(size: 28))
-                        .foregroundStyle(.pink)
+                        .foregroundStyle(Theme.Colors.sponsor)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Sponsors")
                             .font(.title2)
                             .fontWeight(.bold)
@@ -40,26 +40,26 @@ struct SponsorsPageView: View {
 
                     if let url = URL(string: AppInfo.githubSponsors) {
                         Link(destination: url) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: Spacing.sm) {
                                 Image(systemName: "heart.fill")
                                 Text("Become a Sponsor")
                             }
                             .font(.callout)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, Spacing.xl)
+                            .padding(.vertical, Spacing.md)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.pink)
+                        .tint(Theme.Colors.sponsor)
                     }
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, Spacing.xxl)
                 .padding(.top, 20)
 
                 // Sponsors Content
                 if sponsorManager.sponsors.isEmpty && !sponsorManager.isLoading {
                     emptyState
                 } else {
-                    VStack(spacing: 24) {
+                    VStack(spacing: Spacing.xxl) {
                         // Active Sponsors
                         if !activeSponsors.isEmpty {
                             sponsorSection(
@@ -96,10 +96,10 @@ struct SponsorsPageView: View {
                 }
 
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, Spacing.xxl)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.Colors.surfaceWindow)
         .task {
             if sponsorManager.sponsors.isEmpty {
                 await sponsorManager.refreshSponsors()
@@ -108,8 +108,8 @@ struct SponsorsPageView: View {
     }
 
     private func sponsorSection(title: String, icon: String, color: Color, sponsors: [Sponsor], dimmed: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
                     .foregroundStyle(color)
                 Text(title)
@@ -118,20 +118,20 @@ struct SponsorsPageView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Spacing.xxl)
 
-            LazyVGrid(columns: columns, spacing: 16) {
+            LazyVGrid(columns: columns, spacing: Spacing.xl) {
                 ForEach(sponsors) { sponsor in
                     SponsorCard(sponsor: sponsor, dimmed: dimmed)
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Spacing.xxl)
         }
     }
     
     private func contributorSection(title: String, icon: String, color: Color, contributors: [Contributor]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
                     .foregroundStyle(color)
                 Text(title)
@@ -140,14 +140,14 @@ struct SponsorsPageView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Spacing.xxl)
 
-            LazyVGrid(columns: columns, spacing: 16) {
+            LazyVGrid(columns: columns, spacing: Spacing.xl) {
                 ForEach(contributors) { contributor in
                     ContributorCard(contributor: contributor)
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Spacing.xxl)
         }
     }
 
@@ -180,7 +180,7 @@ struct SponsorsPageView: View {
                 if let url = URL(string: AppInfo.githubSponsors) {
                     Link("Become a Sponsor", destination: url)
                         .buttonStyle(.borderedProminent)
-                        .tint(.pink)
+                        .tint(Theme.Colors.sponsor)
                 }
             }
         }
@@ -198,7 +198,7 @@ struct SponsorCard: View {
     @State private var hasSponsorPage = false
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.md) {
             AsyncImage(url: URL(string: sponsor.avatarUrl)) { phase in
                 switch phase {
                 case .success(let image):
@@ -243,14 +243,14 @@ struct SponsorCard: View {
                     }
                 }
             } label: {
-                HStack(spacing: 2) {
+                HStack(spacing: Spacing.xxs) {
                     Image(systemName: hasSponsorPage ? "heart.fill" : "person.fill")
                         .font(.system(size: 8))
                     Text(hasSponsorPage ? "Sponsor" : "Visit")
                         .font(.system(size: 9, weight: .semibold))
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
+                .padding(.horizontal, Spacing.sm)
+                .padding(.vertical, Spacing.xxs)
             }
             .buttonStyle(.borderedProminent)
             .tint(hasSponsorPage ? .pink : .blue)
@@ -305,7 +305,7 @@ struct ContributorCard: View {
     @State private var hasSponsorPage = false
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.md) {
             ZStack(alignment: .bottomTrailing) {
                 AsyncImage(url: URL(string: contributor.avatarUrl)) { phase in
                     switch phase {
@@ -335,13 +335,13 @@ struct ContributorCard: View {
                     Text("\(contributor.contributions)")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(Color.blue)
+                        .padding(.horizontal, Spacing.xs)
+                        .padding(.vertical, Spacing.xxs)
+                        .background(Theme.Colors.info)
                         .clipShape(Capsule())
                         .overlay(
                             Capsule()
-                                .stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 2)
+                                .stroke(Theme.Colors.surfaceWindow, lineWidth: 2)
                         )
                         .offset(x: 4, y: 4)
                 }
@@ -365,14 +365,14 @@ struct ContributorCard: View {
                     }
                 }
             } label: {
-                HStack(spacing: 2) {
+                HStack(spacing: Spacing.xxs) {
                     Image(systemName: hasSponsorPage ? "heart.fill" : "person.fill")
                         .font(.system(size: 8))
                     Text(hasSponsorPage ? "Sponsor" : "Visit")
                         .font(.system(size: 9, weight: .semibold))
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
+                .padding(.horizontal, Spacing.sm)
+                .padding(.vertical, Spacing.xxs)
             }
             .buttonStyle(.borderedProminent)
             .tint(hasSponsorPage ? .pink : .blue)

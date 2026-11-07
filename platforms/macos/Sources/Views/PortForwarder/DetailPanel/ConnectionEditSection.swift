@@ -34,7 +34,7 @@ struct ConnectionEditSection: View {
             header
 
             if isExpanded {
-                VStack(spacing: 16) {
+                VStack(spacing: Spacing.xl) {
                     ConnectionInfoSection(
                         name: $name,
                         namespace: $namespace,
@@ -74,7 +74,7 @@ struct ConnectionEditSection: View {
                         notifyOnDisconnect: $notifyOnDisconnect
                     )
                 }
-                .padding(16)
+                .padding(Spacing.xl)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -118,7 +118,7 @@ struct ConnectionEditSection: View {
             Button {
                 withAnimation { isExpanded.toggle() }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.sm) {
                     Image(systemName: "chevron.right")
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .font(.caption.weight(.semibold))
@@ -133,7 +133,7 @@ struct ConnectionEditSection: View {
 
             statusBadge
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Spacing.xl)
         .padding(.vertical, 10)
     }
 
@@ -144,8 +144,8 @@ struct ConnectionEditSection: View {
                 .font(.caption.weight(.medium))
         }
         .foregroundStyle(statusColor)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.xs)
         .background(statusColor.opacity(0.1), in: Capsule())
     }
 

@@ -50,7 +50,7 @@ struct SidebarView: View {
                     Text("Sponsors")
                 } icon: {
                     Image(systemName: "heart.fill")
-                        .foregroundStyle(.pink)
+                        .foregroundStyle(Theme.Colors.sponsor)
                 }
                 .tag(SidebarItem.sponsors)
 
@@ -90,7 +90,7 @@ struct SidebarView: View {
             }
         } icon: {
             Image(systemName: "star.fill")
-                .foregroundStyle(.yellow)
+                .foregroundStyle(Theme.Colors.favorite)
         }
         .tag(SidebarItem.favorites)
         .contextMenu {
@@ -133,7 +133,7 @@ struct SidebarView: View {
             }
         } icon: {
             Image(systemName: "eye.fill")
-                .foregroundStyle(.blue)
+                .foregroundStyle(Theme.Colors.watched)
         }
         .tag(SidebarItem.watched)
         .contextMenu {
@@ -163,7 +163,7 @@ struct SidebarView: View {
             }
         } icon: {
             Image(systemName: "point.3.connected.trianglepath.dotted")
-                .foregroundStyle(.blue)
+                .foregroundStyle(Theme.Colors.info)
         }
         .tag(SidebarItem.kubernetesPortForward)
     }
@@ -189,7 +189,7 @@ struct SidebarView: View {
             }
         } icon: {
             Image(systemName: "cloud.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.Colors.statusWarning)
         }
         .tag(SidebarItem.cloudflareTunnels)
     }
@@ -217,12 +217,12 @@ struct SidebarView: View {
     private var filterControls: some View {
         @Bindable var state = appState
 
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Port Range")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
+                HStack(spacing: Spacing.md) {
                     TextField("Min", value: $state.filter.minPort, format: .number.grouping(.never))
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 60)
@@ -241,7 +241,7 @@ struct SidebarView: View {
                 .font(.caption)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 
     // MARK: - Helpers

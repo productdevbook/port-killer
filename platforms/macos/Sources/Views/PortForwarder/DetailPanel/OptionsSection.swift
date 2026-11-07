@@ -9,7 +9,7 @@ struct OptionsSection: View {
     @Binding var notifyOnDisconnect: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
             Label("Options", systemImage: "gearshape")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)

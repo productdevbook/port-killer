@@ -37,7 +37,7 @@ struct NamespaceListView: View {
                 .help("Refresh namespaces")
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, Spacing.md)
 
             Divider()
 
@@ -55,17 +55,17 @@ struct NamespaceListView: View {
                     }
 
                 case .error(let message):
-                    VStack(spacing: 8) {
+                    VStack(spacing: Spacing.md) {
                         Spacer()
                         Image(systemName: "exclamationmark.triangle")
                             .font(.title2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Colors.statusWarning)
                         Text(message)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
-                        HStack(spacing: 8) {
+                            .padding(.horizontal, Spacing.md)
+                        HStack(spacing: Spacing.md) {
                             Button("Retry") {
                                 onRefresh()
                             }
@@ -104,7 +104,7 @@ struct NamespaceListView: View {
                                     )
                                 }
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, Spacing.xs)
                         }
                     }
                 }
@@ -137,7 +137,7 @@ struct NamespaceRow: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, Spacing.sm)
             .background(isSelected ? Color.accentColor.opacity(0.2) : Color.clear)
             .contentShape(Rectangle())
         }
