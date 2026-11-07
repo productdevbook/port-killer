@@ -3,13 +3,14 @@
 /// Displays port forwarding settings including:
 /// - kubectl path and custom path input
 /// - socat path and custom path input
-/// - Auto-start toggle
+/// - Auto-start and notification toggles
 
 import SwiftUI
 import Defaults
 
 struct PortForwardingSettingsSection: View {
     @AppStorage("portForwardAutoStart") private var autoStart = false
+    @AppStorage("portForwardShowNotifications") private var showNotifications = true
 
     var body: some View {
         SettingsGroup("Port Forwarding", icon: "point.3.connected.trianglepath.dotted") {
@@ -19,6 +20,14 @@ struct PortForwardingSettingsSection: View {
                     title: "Auto-start connections",
                     subtitle: "Start all connections when app launches",
                     isOn: $autoStart
+                )
+
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title: "Connection notifications",
+                    subtitle: "Notify when a forward connects or drops",
+                    isOn: $showNotifications
                 )
 
                 SettingsDivider()

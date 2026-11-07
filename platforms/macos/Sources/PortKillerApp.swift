@@ -120,21 +120,14 @@ struct PortKillerApp: App {
             }
 
             CommandGroup(after: .newItem) {
-                Button("Open Port Forwarder Window") {
+                Button("Kubernetes Port Forwards") {
+                    state.selectedSidebarItem = .kubernetesPortForward
                     NSApp.activate(ignoringOtherApps: true)
-                    openWindow(id: "port-forwarder")
+                    openWindow(id: "main")
                 }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
             }
         }
-
-        // Port Forwarder Window
-        Window("Port Forwarder", id: "port-forwarder") {
-            PortForwarderWindowView()
-                .environment(state)
-        }
-        .windowStyle(.automatic)
-        .defaultSize(width: 900, height: 650)
 
         // Menu Bar (quick access)
         MenuBarExtra {

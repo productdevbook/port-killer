@@ -22,7 +22,6 @@ struct SettingsView: View {
     @Bindable var state: AppState
     var updateManager: UpdateManager
     @Environment(SponsorManager.self) var sponsorManager
-    @Environment(\.openWindow) private var openWindow
     @State private var hasAccessibility = AXIsProcessTrusted()
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     @State private var sponsorDisplayInterval = Defaults[.sponsorDisplayInterval]
@@ -149,9 +148,8 @@ struct SettingsView: View {
 
                                 Spacer()
 
-                                Button("Show Window") {
-                                    sponsorManager.showSponsorsWindow()
-                                    openWindow(id: "sponsors")
+                                Button("Show Sponsors") {
+                                    state.selectedSidebarItem = .sponsors
                                 }
                             }
                         }
