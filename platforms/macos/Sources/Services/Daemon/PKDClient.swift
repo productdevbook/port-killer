@@ -16,6 +16,15 @@ enum PKDError: Error, Equatable {
     case io(String)
     case rpc(code: Int, message: String)
     case decode(String)
+
+    /// What to show a person
+    var message: String {
+        switch self {
+        case .notRunning: "PortKiller's daemon is not running"
+        case .io(let detail), .decode(let detail): detail
+        case .rpc(_, let message): message
+        }
+    }
 }
 
 /// One request/response round trip to pkd
@@ -38,6 +47,13 @@ nonisolated struct PKDClient: Sendable {
         return path
     }
 
+    /// Reads pkd's snake_case keys
+    static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }
+
     init(socketPath: String = PKDClient.defaultSocketPath(), timeout: TimeInterval = 3) {
         self.socketPath = socketPath
         self.timeout = timeout
@@ -57,8 +73,7 @@ nonisolated struct PKDClient: Sendable {
         while true {
             let line = try readLine(fd, buffer: &buffer)
             guard !line.isEmpty else { continue }
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            let decoder = Self.decoder
             let envelope: Envelope<R>
             do {
                 envelope = try decoder.decode(Envelope<R>.self, from: line)

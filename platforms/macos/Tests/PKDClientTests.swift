@@ -247,3 +247,73 @@ private final class Heard: @unchecked Sendable {
 private struct AnyDecodable: Decodable {
     init(from decoder: Decoder) throws {}
 }
+
+/// Quick tunnels through pkd: they survive the app, and the app follows
+/// their state. Needs `PKD_TEST_SOCKET` and a pkd whose PATH has a
+/// `cloudflared` (a stub printing a trycloudflare URL will do).
+@MainActor
+struct DaemonTunnelTests {
+    @Test("Decodes a route", arguments: [
+        #"{"id": "route-3", "spec": {"via": "cloudflare_quick", "local_port": 3000, "expires_in_ms": null}, "direction": "outbound", "state": "live", "address": "https://a-b.trycloudflare.com", "started_at": 1, "expires_at": null, "pid": 9}"#,
+        #"{"id": "route-4", "spec": {"via": "kubectl", "local_port": 8080, "namespace": "default", "resource": "svc/api", "remote_port": 80}, "direction": "inbound", "state": "failed", "error": "no context", "address": null, "started_at": 1, "expires_at": null, "pid": null}"#,
+    ])
+    func decodesRoute(json: String) throws {
+        let route = try PKDClient.decoder.decode(PKDRoute.self, from: Data(json.utf8))
+        if route.spec.via == "kubectl" {
+            #expect(route.spec.remotePort == 80)
+            #expect(route.error == "no context")
+            #expect(!route.isActive)
+        } else {
+            #expect(route.spec.localPort == 3000)
+            #expect(route.isActive)
+        }
+    }
+
+    @Test("A route from elsewhere shows up, and failing keeps its error")
+    func followsRoutes() throws {
+        let manager = TunnelManager(daemon: nil)
+        let live = #"{"id": "route-1", "spec": {"via": "cloudflare_quick", "local_port": 4100}, "direction": "outbound", "state": "live", "address": "https://x-y.trycloudflare.com", "started_at": 1, "pid": 5}"#
+        manager.apply(try PKDClient.decoder.decode(PKDRoute.self, from: Data(live.utf8)))
+        let tunnel = try #require(manager.tunnelState(for: 4100))
+        #expect(tunnel.status == .active)
+        #expect(tunnel.tunnelURL == "https://x-y.trycloudflare.com")
+
+        let failed = live.replacingOccurrences(of: #""state": "live""#, with: #""state": "failed", "error": "gone""#)
+        manager.apply(try PKDClient.decoder.decode(PKDRoute.self, from: Data(failed.utf8)))
+        #expect(tunnel.status == .error)
+        #expect(tunnel.lastError == "gone")
+        #expect(tunnel.routeID == nil)
+    }
+
+    @Test("Starts and stops a quick tunnel through pkd", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    func live() async throws {
+        let client = PKDClient(socketPath: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!)
+        let manager = TunnelManager(daemon: client)
+        manager.startTunnel(for: 4101)
+
+        // pkd holds a quick tunnel at `starting` until its URL resolves,
+        // which a stub's never does: wait for the URL to be printed
+        var printed = false
+        for _ in 0..<40 where !printed {
+            try await Task.sleep(for: .milliseconds(250))
+            await manager.syncRoutes()
+            let routes: [PKDRoute] = try client.call("routes.list", [String: String]())
+            printed = routes.contains { $0.spec.localPort == 4101 && $0.isActive && $0.address != nil }
+        }
+        #expect(printed)
+        let started = try #require(manager.tunnelState(for: 4101))
+        #expect(started.routeID != nil, "\(started.lastError ?? "")")
+        #expect(started.status == .starting)
+        #expect(manager.tunnels.filter { $0.port == 4101 }.count == 1)
+
+        // Quitting the app leaves pkd's tunnel running
+        await manager.stopLocalTunnels()
+        #expect(manager.tunnelState(for: 4101) != nil)
+
+        manager.stopTunnel(for: 4101)
+        try await Task.sleep(for: .milliseconds(500))
+        let routes: [PKDRoute] = try client.call("routes.list", [String: String]())
+        #expect(!routes.contains { $0.spec.localPort == 4101 && $0.isActive })
+        #expect(manager.tunnelState(for: 4101) == nil)
+    }
+}

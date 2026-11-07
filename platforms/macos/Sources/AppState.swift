@@ -279,7 +279,8 @@ final class AppState {
     /// Coalesces concurrent refresh requests into a single follow-up scan.
     @ObservationIgnored var hasPendingRefreshRequest = false
     /// pkd's activity feed: a port opening, closing or being killed refreshes
-    /// at once, and automation alerts show as notifications
+    /// at once, automation alerts show as notifications, and pkd's tunnels
+    /// follow their routes
     @ObservationIgnored var daemonEvents: PKDSubscription?
     /// Hands favorites, watched ports and auto-kill rules to pkd
     @ObservationIgnored let daemonSync = DaemonSync()
@@ -310,17 +311,21 @@ final class AppState {
         setupKeyboardShortcuts()
         startAutoRefresh()
         if scanner is DaemonPortScanner {
-            daemonEvents = PKDSubscription(topics: ["events", "alerts"]) { [weak self] method, params in
+            daemonEvents = PKDSubscription(topics: ["events", "alerts", "routes"]) { [weak self] method, params in
                 if method == "alert" {
                     // pkd's automations notify through the app
                     guard let params, let alert = try? JSONDecoder().decode(PKDAlert.self, from: params) else { return }
                     Task { @MainActor in NotificationService.shared.notify(title: alert.title, body: alert.body) }
+                } else if method == "route" {
+                    guard let params, let route = try? PKDClient.decoder.decode(PKDRoute.self, from: params) else { return }
+                    Task { @MainActor in self?.tunnelManager.apply(route) }
                 } else if method == "subscribed" {
                     // (Re)connected: hand the app's automations over, then catch up
                     Task { @MainActor in
                         self?.daemonSync.schedule()
                         await self?.refresh()
                         await self?.refreshActivity()
+                        await self?.tunnelManager.syncRoutes()
                     }
                 } else {
                     Task { @MainActor in

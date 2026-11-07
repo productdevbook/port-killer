@@ -24,7 +24,8 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
     }
 
     /// - Parameter onNotification: called on a background thread with the
-    ///   notification's method (`event`, `alert`, …) and its params as JSON;
+    ///   notification's method (`event`, `alert`, …) and, for `alert` and
+    ///   `route`, its params as JSON;
     ///   `subscribed` (no params) after every (re)connect
     init(
         topics: [String],
@@ -63,6 +64,10 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
     private struct Incoming: Decodable {
         let method: String?
     }
+
+    /// Notifications whose params the app reads (an inventory is large and
+    /// arrives every scan, so it isn't passed on)
+    private static let withParams: Set<String> = ["alert", "route"]
 
     /// The raw `params` of a notification line
     private static func params(of line: Data) -> Data? {
@@ -108,7 +113,7 @@ nonisolated final class PKDSubscription: @unchecked Sendable {
             while true {
                 let raw = try client.readLine(socket, buffer: &buffer)
                 if let method = (try? JSONDecoder().decode(Incoming.self, from: raw))?.method {
-                    onNotification(method, method == "alert" ? Self.params(of: raw) : nil)
+                    onNotification(method, Self.withParams.contains(method) ? Self.params(of: raw) : nil)
                 }
             }
         } catch {

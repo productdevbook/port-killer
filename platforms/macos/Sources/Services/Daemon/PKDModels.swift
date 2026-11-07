@@ -124,3 +124,50 @@ nonisolated struct PKDEvent: Decodable, Sendable, Equatable, Identifiable {
 nonisolated struct PKDEventsQuery: Encodable, Sendable {
     var limit = 200
 }
+
+/// A route pkd supervises (`routes.list`, `route` notifications): a tunnel
+/// out to the internet or a forward in from a cluster
+nonisolated struct PKDRoute: Decodable, Sendable, Equatable, Identifiable {
+    struct Spec: Decodable, Sendable, Equatable {
+        /// `cloudflare_quick`, `cloudflare_named`, `tailscale_serve`,
+        /// `tailscale_funnel`, `ngrok` or `kubectl`
+        let via: String
+        let localPort: Int
+        let resource: String?
+        let namespace: String?
+        let remotePort: Int?
+        let hostname: String?
+    }
+
+    let id: String
+    let spec: Spec
+    let direction: String
+    /// `starting`, `live`, `reconnecting`, `stopped` or `failed`
+    let state: String
+    let reason: String?
+    let error: String?
+    let address: String?
+    let pid: Int?
+
+    var isActive: Bool {
+        state == "starting" || state == "live" || state == "reconnecting"
+    }
+}
+
+nonisolated struct PKDRouteStart: Encodable, Sendable {
+    let via: String
+    let localPort: Int
+
+    enum CodingKeys: String, CodingKey {
+        case via
+        case localPort = "local_port"
+    }
+
+    static func quickTunnel(port: Int) -> PKDRouteStart {
+        PKDRouteStart(via: "cloudflare_quick", localPort: port)
+    }
+}
+
+nonisolated struct PKDRouteID: Encodable, Sendable {
+    let id: String
+}

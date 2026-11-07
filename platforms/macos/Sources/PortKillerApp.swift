@@ -49,10 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateNow
         }
 
-        // Kill all port-forward connections and tunnels before terminating
+        // Kill all port-forward connections and the app's own tunnels before
+        // terminating (pkd's tunnels keep running without the app)
         Task {
             await appState.portForwardManager.killStuckProcesses()
-            await appState.tunnelManager.stopAllTunnels()
+            await appState.tunnelManager.stopLocalTunnels()
             await MainActor.run {
                 NSApp.reply(toApplicationShouldTerminate: true)
             }

@@ -30,6 +30,9 @@ final class CloudflareTunnelState: Identifiable, Sendable {
     let id: UUID
     let port: Int
     let portInfoId: String?
+    /// Set when pkd runs this tunnel (it outlives the app); nil for one
+    /// the app runs itself
+    var routeID: String?
     var status: CloudflareTunnelStatus = .idle
     var tunnelURL: String?
     var lastError: String?
