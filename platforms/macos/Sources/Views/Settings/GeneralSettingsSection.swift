@@ -16,6 +16,9 @@ struct GeneralSettingsSection: View {
     @Default(.skipKillConfirmation) private var skipKillConfirmation
     @Default(.runDaemon) private var runDaemon
     @Default(.refreshInterval) private var refreshInterval
+    @State private var helperInstalled = PrivilegedHelper.isInstalled
+    @State private var helperBusy = false
+    @State private var helperError: String?
 
     var body: some View {
         SettingsGroup("General", icon: "gearshape.fill") {
@@ -43,6 +46,10 @@ struct GeneralSettingsSection: View {
                 .onChange(of: runDaemon) { _, run in
                     DaemonAgent.apply(run)
                 }
+
+                SettingsDivider()
+
+                helperRow
             }
 
 			SettingsToggleRow(
@@ -84,6 +91,42 @@ struct GeneralSettingsSection: View {
                 subtitle: "Kill processes immediately without confirmation prompt",
                 isOn: $skipKillConfirmation
             )
+        }
+    }
+}
+
+extension GeneralSettingsSection {
+    /// Install or remove the root helper that names other users' and
+    /// root's processes
+    var helperRow: some View {
+        SettingsRowContainer {
+            HStack {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text("Root and other users' processes")
+                        .fontWeight(.medium)
+                    Text(helperError ?? (helperInstalled
+                        ? "The helper is installed: every listening port shows its process"
+                        : "Ports opened by root or other accounts show no process until a small helper is installed (asks for your password)"))
+                        .font(.caption)
+                        .foregroundStyle(helperError == nil ? .secondary : Theme.Colors.statusError)
+                }
+                Spacer()
+                if helperBusy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button(helperInstalled ? "Remove" : "Install Helper") {
+                        let install = !helperInstalled
+                        helperBusy = true
+                        Task {
+                            let error = await PrivilegedHelper.run(install: install)
+                            helperError = error == "cancelled" ? nil : error
+                            helperInstalled = PrivilegedHelper.isInstalled
+                            helperBusy = false
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            }
         }
     }
 }
