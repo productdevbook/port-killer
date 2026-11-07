@@ -11,7 +11,9 @@
 
 use crate::daemon::Daemon;
 use portkiller_core::{Actor, Event, EventKind, now_ms};
-use portkiller_proto::{Route, RouteKind, RouteSpec, RouteState, RpcError, methods::notify};
+use portkiller_proto::{
+    Provider, Route, RouteKind, RouteSpec, RouteState, RpcError, methods::notify,
+};
 use portkiller_store::SavedRoute;
 use std::collections::HashMap;
 use std::process::Stdio;
@@ -86,15 +88,18 @@ impl RouteManager {
         Ok(route)
     }
 
-    /// A `[[providers]]` entry from config.toml, ready to run on `port`
+    /// A `[[providers]]` entry from config.toml, else a built-in one, ready
+    /// to run on `port`
     async fn provider(&self, name: &str, port: u16) -> Result<RouteKind, RpcError> {
         let Some(daemon) = self.daemon.upgrade() else {
             return Err(RpcError::internal("shutting down"));
         };
         let config = daemon.config.read().await;
+        let builtin = Provider::builtin();
         let provider = config
             .providers
             .iter()
+            .chain(&builtin)
             .find(|p| p.name == name)
             .filter(|p| !p.command.is_empty())
             .ok_or_else(|| {
@@ -853,6 +858,34 @@ mod tests {
             Some("https://abc.example.dev".into())
         );
         assert_eq!(via(&web.kind), "web");
+    }
+
+    #[test]
+    fn inspectr_is_built_in() {
+        let inspectr = Provider::builtin()
+            .into_iter()
+            .find(|p| p.name == "inspectr")
+            .unwrap();
+        let route = spec(inspectr.kind(3000));
+        let RouteKind::Custom { command, .. } = &route.kind else {
+            unreachable!()
+        };
+        assert_eq!(command[0], "inspectr");
+        assert_eq!(command[2], "--backend=http://localhost:3000");
+        // {free} became a real port, not the placeholder or 0
+        let listen: u16 = command[1]
+            .strip_prefix("--listen=127.0.0.1:")
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(listen > 0);
+        assert_eq!(
+            live_address(
+                &route,
+                "Inspectr Ingress: https://brave-otter.in-spectr.dev"
+            ),
+            Some("https://brave-otter.in-spectr.dev".into())
+        );
     }
 
     #[test]

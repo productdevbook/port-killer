@@ -451,7 +451,8 @@ pub struct Config {
 /// live = "bore.pub:"
 /// ```
 ///
-/// `{port}` in the command becomes the local port. The first output line
+/// `{port}` in the command becomes the local port and `{free}` a free one
+/// on this machine (for tools that listen themselves). The first output line
 /// containing `live` marks the route live; its address is the first word
 /// on that line with `://` in it, else the word containing `live`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -467,18 +468,53 @@ fn default_live() -> String {
 }
 
 impl Provider {
-    /// The route kind for this provider, with `{port}` filled in
+    /// Providers that work without a `[[providers]]` entry; one in
+    /// config.toml with the same name wins
+    pub fn builtin() -> Vec<Provider> {
+        vec![Provider {
+            // Inspectr proxies the port on {free}, records every request in
+            // its app, and with --expose prints https://<channel>.in-spectr.dev
+            name: "inspectr".into(),
+            command: [
+                "inspectr",
+                "--listen=127.0.0.1:{free}",
+                "--backend=http://localhost:{port}",
+                "--expose",
+            ]
+            .map(String::from)
+            .to_vec(),
+            live: ".in-spectr.dev".into(),
+        }]
+    }
+
+    /// The route kind for this provider, with `{port}` and `{free}` filled in
     pub fn kind(&self, port: u16) -> RouteKind {
+        let free = self
+            .command
+            .iter()
+            .any(|a| a.contains("{free}"))
+            .then(free_port)
+            .flatten()
+            .unwrap_or(0);
         RouteKind::Custom {
             provider: self.name.clone(),
             command: self
                 .command
                 .iter()
-                .map(|a| a.replace("{port}", &port.to_string()))
+                .map(|a| {
+                    a.replace("{port}", &port.to_string())
+                        .replace("{free}", &free.to_string())
+                })
                 .collect(),
             live: self.live.clone(),
         }
     }
+}
+
+/// A local TCP port nothing listens on right now
+fn free_port() -> Option<u16> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).ok()?;
+    Some(listener.local_addr().ok()?.port())
 }
 
 /// Another computer whose ports PortKiller shows, reached over SSH

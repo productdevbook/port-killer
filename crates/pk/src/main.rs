@@ -123,7 +123,8 @@ enum Command {
         port: u16,
         #[arg(long, value_enum, default_value_t = Via::Quick)]
         via: Via,
-        /// A provider from `[[providers]]` in config.toml, instead of --via
+        /// A provider from `[[providers]]` in config.toml, or the built-in
+        /// `inspectr`, instead of --via
         #[arg(long, conflicts_with = "via")]
         provider: Option<String>,
         /// Named tunnel (with --via named)

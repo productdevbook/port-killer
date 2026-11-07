@@ -129,6 +129,8 @@ command = ["bore", "local", "{port}", "--to", "bore.pub"]
 live = "bore.pub:"    # default "https://"; the address is the first URL on that line, else the word containing this
 ```
 
+`{free}` in a command becomes a free local port, for tools that listen themselves. [Inspectr](https://inspectr.dev) is built in: `pk expose 3000 --provider inspectr` proxies the port, records every request in Inspectr's app and prints its `in-spectr.dev` address.
+
 ## The apps
 
 The v3 apps are still what the releases ship:

@@ -159,8 +159,11 @@ struct ExposeSheet: View {
     @State private var port = ""
     @State private var via = PKDRouteStart.exposeProviders[0].via
     @State private var starting = false
-    /// `[[providers]]` from config.toml
+    /// `[[providers]]` from config.toml, then pkd's built-in ones
     @State private var custom: [String] = []
+
+    /// Providers pkd knows without a config entry
+    static let builtinProviders = ["inspectr"]
 
     private var portNumber: Int? {
         Int(port).flatMap { (1...65535).contains($0) ? $0 : nil }
@@ -180,9 +183,10 @@ struct ExposeSheet: View {
         }
         .task {
             let client = PKDClient()
-            custom = await Task.detached {
+            let configured = await Task.detached {
                 ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
             }.value
+            custom = configured + Self.builtinProviders.filter { !configured.contains($0) }
         }
         .formStyle(.grouped)
         .frame(width: 360)
