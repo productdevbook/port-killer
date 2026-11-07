@@ -272,34 +272,72 @@ impl ProcessType {
             return ProcessType::Development;
         }
 
-        // System processes (macOS)
-        if check("launchd")
-            || check("rapportd")
-            || check("sharingd")
-            || check("airplay")
-            || check("control")
-            || check("kernel")
-            || check("mds")
-            || check("spotlight")
-            || check("coreaudio")
-            || check("windowserver")
-        {
-            return ProcessType::System;
-        }
-
-        // System processes (Windows)
-        if check("svchost")
-            || check("system")
-            || check("lsass")
-            || check("csrss")
-            || check("services")
-            || check("wininit")
-            || check("smss")
+        // OS services by name. The command line is not checked here: a dev
+        // server under ~/code/design-system is not a system process.
+        let base = name_lower.trim_end_matches(".exe");
+        const SYSTEM_NAMES: &[&str] = &[
+            // macOS
+            "launchd",
+            "rapportd",
+            "sharingd",
+            "controlcenter",
+            "kernel_task",
+            "mdnsresponder",
+            "windowserver",
+            "coreaudiod",
+            "airplayxpchelper",
+            "remoted",
+            "identityservicesd",
+            // Windows
+            "system",
+            "svchost",
+            "lsass",
+            "csrss",
+            "services",
+            "wininit",
+            "smss",
+            "spoolsv",
+            // Linux
+            "systemd",
+            "systemd-resolved",
+            "sshd",
+            "cupsd",
+            "avahi-daemon",
+            "chronyd",
+        ];
+        if SYSTEM_NAMES.contains(&base)
+            || base.starts_with("mds")
+            || name_lower.contains("spotlight")
         {
             return ProcessType::System;
         }
 
         ProcessType::Other
+    }
+
+    /// [`ProcessType::detect`], plus what the name cannot tell: a binary
+    /// shipped with the OS, or a process another account runs (root,
+    /// SYSTEM, `_mdnsresponder`), is a system process unless its name says
+    /// it is a web server, database or dev tool.
+    pub fn classify(
+        process_name: &str,
+        command: &str,
+        exe: Option<&std::path::Path>,
+        user: Option<&str>,
+        me: Option<&str>,
+    ) -> Self {
+        if exe.is_some_and(is_os_binary) {
+            return ProcessType::System;
+        }
+        let by_name = Self::detect(process_name, command);
+        let someone_else = match (user, me) {
+            (Some(u), Some(me)) => !u.eq_ignore_ascii_case(me),
+            _ => false,
+        };
+        if by_name == ProcessType::Other && someone_else {
+            return ProcessType::System;
+        }
+        by_name
     }
 
     /// Get display name for the process type
@@ -323,6 +361,25 @@ impl ProcessType {
             ProcessType::Other => "questionmark.circle",
         }
     }
+}
+
+/// Installed with the operating system, not by a package manager or the user
+fn is_os_binary(exe: &std::path::Path) -> bool {
+    let path = exe.to_string_lossy();
+    if cfg!(windows) || path.contains('\\') {
+        let lower = path.to_lowercase().replace('/', "\\");
+        return lower.starts_with("c:\\windows\\");
+    }
+    const DIRS: &[&str] = &[
+        "/System/",
+        "/usr/libexec/",
+        "/usr/sbin/",
+        "/sbin/",
+        "/Library/Apple/",
+        "/usr/lib/systemd/",
+        "/lib/systemd/",
+    ];
+    DIRS.iter().any(|d| path.starts_with(d))
 }
 
 impl From<u8> for ProcessType {
@@ -367,6 +424,66 @@ mod tests {
         );
         assert_eq!(
             ProcessType::detect("unknown", "some random process"),
+            ProcessType::Other
+        );
+        // Names only: a project folder called design-system is not the OS
+        assert_eq!(
+            ProcessType::detect("server", "/Users/me/design-system/server --port 4000"),
+            ProcessType::Other
+        );
+        assert_eq!(
+            ProcessType::detect("svchost.exe", "C:\\Windows\\system32\\svchost.exe -k"),
+            ProcessType::System
+        );
+    }
+
+    #[test]
+    fn classify_uses_path_and_owner() {
+        use std::path::Path;
+        let c = |name, exe: &str, user| {
+            ProcessType::classify(name, name, Some(Path::new(exe)), Some(user), Some("me"))
+        };
+        assert_eq!(
+            c("mDNSResponder", "/usr/sbin/mDNSResponder", "me"),
+            ProcessType::System
+        );
+        assert_eq!(
+            c(
+                "ControlCenter",
+                "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+                "me"
+            ),
+            ProcessType::System
+        );
+        assert_eq!(
+            c(
+                "spoolsv.exe",
+                "C:\\Windows\\System32\\spoolsv.exe",
+                "SYSTEM"
+            ),
+            ProcessType::System
+        );
+        // Another account, nothing else known
+        assert_eq!(
+            c("cupsd-helper", "/opt/thing/helper", "root"),
+            ProcessType::System
+        );
+        // Another account, but clearly a database or a dev server
+        assert_eq!(
+            c(
+                "postgres",
+                "/usr/lib/postgresql/17/bin/postgres",
+                "postgres"
+            ),
+            ProcessType::Database
+        );
+        assert_eq!(
+            c("node", "/usr/bin/node", "www-data"),
+            ProcessType::Development
+        );
+        // Mine, not from the OS
+        assert_eq!(
+            c("Figma Agent", "/Applications/Figma Agent.app/x", "me"),
             ProcessType::Other
         );
     }

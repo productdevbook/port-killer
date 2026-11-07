@@ -73,16 +73,29 @@ pub struct Scanner {
     system: System,
     /// `None` when the user database is unreadable (sandboxed builds)
     users: Option<Users>,
+    /// Who we run as, to tell other accounts' processes apart
+    me: Option<String>,
     options: ScanOptions,
 }
 
 impl Scanner {
     pub fn new(options: ScanOptions) -> Result<Self, ScanError> {
-        let system = System::new_with_specifics(sysinfo::RefreshKind::nothing())
+        let mut system = System::new_with_specifics(sysinfo::RefreshKind::nothing())
             .map_err(|e| ScanError::Processes(e.to_string()))?;
+        let users = Users::new_with_refreshed_list().ok();
+        let me = sysinfo::get_current_pid().ok().and_then(|pid| {
+            system.refresh_processes_specifics(
+                ProcessesToUpdate::Some(&[pid]),
+                true,
+                ProcessRefreshKind::nothing().with_user(UpdateKind::Always),
+            );
+            let uid = system.process(pid)?.user_id()?;
+            Some(users.as_ref()?.get_user_by_id(uid)?.name().to_string())
+        });
         Ok(Self {
             system,
-            users: Users::new_with_refreshed_list().ok(),
+            users,
+            me,
             options,
         })
     }
@@ -198,7 +211,13 @@ impl Scanner {
                 ProcessInfo {
                     pid: pid.as_u32(),
                     ppid: p.parent().map(|pp| pp.as_u32()),
-                    process_type: ProcessType::detect(&name, &command),
+                    process_type: ProcessType::classify(
+                        &name,
+                        &command,
+                        p.exe(),
+                        user.as_deref(),
+                        self.me.as_deref(),
+                    ),
                     runtime: Runtime::detect(&name, &command),
                     name,
                     command,

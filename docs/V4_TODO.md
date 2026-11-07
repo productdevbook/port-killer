@@ -21,7 +21,7 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] `connections` is a point-in-time count; short-lived HTTP connections are missed. Needs per-port traffic (nettop on macOS, eBPF on Linux, ETW on Windows)
 - [x] `pk` printed clock times in UTC on Windows (`date +%z` fallback); now uses the system time zone via `jiff`, DST-correct
 - [ ] Sockets of other users and root show `pid: None` — needs the privileged helper
-- [ ] `ports.list` hides `ProcessType::System` by name heuristics only
+- [x] `ports.list` system detection: OS binaries by path (`/System`, `/usr/libexec`, `/usr/sbin`, `/sbin`, systemd dirs, `C:\Windows`) and processes of other accounts (root, SYSTEM, LOCAL SERVICE) count as system unless the name says web server / database / dev tool; name matching no longer looks at the command line (a `design-system` folder is not the OS). Checked on all three
 
 ## Daemon
 
