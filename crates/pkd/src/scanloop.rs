@@ -46,7 +46,7 @@ pub async fn run(daemon: Arc<Daemon>) {
 pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
     let use_docker = daemon.config.read().await.scan.docker;
     let worker = daemon.clone();
-    let (snapshot, inventory, bytes) = tokio::task::spawn_blocking(move || {
+    let (snapshot, inventory, bytes, clashes) = tokio::task::spawn_blocking(move || {
         let containers = if use_docker {
             docker::containers()
         } else {
@@ -73,7 +73,14 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
         let bytes = conns
             .map(|conns| state.traffic.update(&conns, &ports))
             .unwrap_or_default();
-        anyhow::Ok((snapshot, inventory, bytes))
+        // Who just failed to listen on a taken port (the Linux helper)
+        #[cfg(target_os = "linux")]
+        let clashes = crate::helper::ask_clashes(&crate::helper::socket_path())
+            .map(|c| state.clashes.events(&c, &snapshot, worker.started_at))
+            .unwrap_or_default();
+        #[cfg(not(target_os = "linux"))]
+        let clashes: Vec<Event> = Vec::new();
+        anyhow::Ok((snapshot, inventory, bytes, clashes))
     })
     .await??;
 
@@ -93,7 +100,8 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
     };
     let changes = daemon.debounce.lock().unwrap().filter(changes, &snapshot);
     let changes = drop_own_kills(daemon, changes);
-    let changes = drop_helper_ports(daemon, changes);
+    let mut changes = drop_helper_ports(daemon, changes);
+    changes.extend(attribute(clashes, &inventory, &inventory));
     let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();
 
     store_samples(daemon, &snapshot, &inventory, &bytes);

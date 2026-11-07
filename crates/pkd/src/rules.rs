@@ -37,6 +37,7 @@ pub async fn on_events(daemon: &Arc<Daemon>, events: &[Event]) {
         let trigger = match event.kind {
             EventKind::Opened => Trigger::Opened,
             EventKind::Closed => Trigger::Closed,
+            EventKind::Clash => Trigger::Clash,
             _ => continue,
         };
         let ctx = context_for_event(daemon, event).await;

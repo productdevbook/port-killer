@@ -5,6 +5,8 @@
 //! - macOS, Linux: who owns the listening sockets an unprivileged `pkd`
 //!   sees without a PID (other users' and root's), no more than
 //!   `ss -ltnp` / `lsof -i` as root would tell
+//! - Linux: which processes just failed to listen because the port was
+//!   taken ([`crate::clash`])
 //! - Windows: every TCP connection's byte counts, which only an
 //!   administrator can switch on and read
 //!
@@ -18,6 +20,7 @@ pub use windows::*;
 
 #[cfg(unix)]
 mod unix {
+    use crate::clash::Clash;
     use portkiller_core::{ScanOptions, Scanner, Snapshot};
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::{UnixListener, UnixStream};
@@ -39,8 +42,9 @@ mod unix {
         }
     }
 
-    /// Serve until killed. Each connection gets one line of JSON (a
-    /// [`Snapshot`]) and is closed; whatever the client sends is ignored.
+    /// Serve until killed. A client sends one word, `snapshot` (also what
+    /// silence means) or `clashes`, and gets one line of JSON back: a
+    /// [`Snapshot`] or the recent [`Clash`]es.
     pub fn serve(path: &Path) -> anyhow::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         if let Some(dir) = path.parent() {
@@ -53,11 +57,26 @@ mod unix {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o666))?;
         tracing::info!(socket = %path.display(), "helper listening");
 
+        #[cfg(target_os = "linux")]
+        let clashes = crate::clash::Watcher::start();
         let mut scanner = Scanner::new(ScanOptions::default())?;
         let mut cached: Option<(Instant, Vec<u8>)> = None;
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
             let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+            let mut request = String::new();
+            let _ = BufReader::new(&stream).read_line(&mut request);
+            if request.trim() == "clashes" {
+                #[cfg(target_os = "linux")]
+                let recent = clashes.as_ref().map(|w| w.recent()).unwrap_or_default();
+                #[cfg(not(target_os = "linux"))]
+                let recent: Vec<Clash> = Vec::new();
+                let mut answer = serde_json::to_vec(&recent)?;
+                answer.push(b'\n');
+                let _ = stream.write_all(&answer);
+                continue;
+            }
             let fresh = cached.as_ref().filter(|(at, _)| at.elapsed() < FRESH_FOR);
             let answer = match fresh {
                 Some((_, answer)) => answer.clone(),
@@ -82,8 +101,19 @@ mod unix {
     /// Ask the helper, if one is installed. None when it isn't, or doesn't
     /// answer within a second.
     pub fn ask(path: &Path) -> Option<Snapshot> {
-        let stream = UnixStream::connect(path).ok()?;
+        request(path, "snapshot")
+    }
+
+    /// Recent failed listens, oldest first; None without a helper
+    #[cfg(target_os = "linux")]
+    pub fn ask_clashes(path: &Path) -> Option<Vec<Clash>> {
+        request(path, "clashes")
+    }
+
+    fn request<T: serde::de::DeserializeOwned>(path: &Path, what: &str) -> Option<T> {
+        let mut stream = UnixStream::connect(path).ok()?;
         stream.set_read_timeout(Some(Duration::from_secs(1))).ok()?;
+        stream.write_all(format!("{what}\n").as_bytes()).ok()?;
         let mut line = String::new();
         BufReader::new(stream).read_line(&mut line).ok()?;
         serde_json::from_str(&line).ok()

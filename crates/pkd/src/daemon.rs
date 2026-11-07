@@ -22,6 +22,8 @@ pub struct ScanState {
     pub scanner: Scanner,
     pub projects: ProjectDetector,
     pub traffic: portkiller_core::traffic::Meter,
+    #[cfg(target_os = "linux")]
+    pub clashes: crate::clash::Seen,
 }
 
 pub struct Daemon {
@@ -75,6 +77,8 @@ impl Daemon {
                 scanner: Scanner::new(options).expect("process table"),
                 projects: ProjectDetector::new(),
                 traffic: Default::default(),
+                #[cfg(target_os = "linux")]
+                clashes: Default::default(),
             }),
             store: Mutex::new(store),
             routes: RouteManager::new(weak.clone()),

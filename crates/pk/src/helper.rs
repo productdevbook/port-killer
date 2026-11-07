@@ -50,6 +50,18 @@ pub fn uninstall() -> Result<bool> {
     std::fs::remove_file(UNIT).map_err(needs_root)?;
     let _ = std::fs::remove_file(BINARY);
     let _ = std::fs::remove_file(SOCKET);
+    // The helper's watch on failed binds (Linux): its trace, then its probe
+    for tracefs in ["/sys/kernel/tracing", "/sys/kernel/debug/tracing"] {
+        let tracefs = Path::new(tracefs);
+        let _ = std::fs::remove_dir(tracefs.join("instances/portkiller"));
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .append(true)
+            .open(tracefs.join("dynamic_events"))
+        {
+            use std::io::Write;
+            let _ = f.write_all(b"-:portkiller/bind\n");
+        }
+    }
     Ok(true)
 }
 
@@ -155,7 +167,11 @@ fn stop() {
 
 /// What the installed helper gives `pkd`, for `pk helper install`
 #[cfg(unix)]
-pub const GIVES: &str = "pkd now sees every listener's owner";
+pub const GIVES: &str = if cfg!(target_os = "linux") {
+    "pkd now sees every listener's owner, and who fails to get a taken port"
+} else {
+    "pkd now sees every listener's owner"
+};
 #[cfg(windows)]
 pub const GIVES: &str = "pkd now counts bytes in and out per port";
 

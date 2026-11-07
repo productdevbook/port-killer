@@ -256,6 +256,9 @@ pub enum Trigger {
     Opened,
     /// A port stops listening
     Closed,
+    /// Something tried to listen on a port that was taken (Linux, with the
+    /// privileged helper)
+    Clash,
     /// Checked against every running service on a timer
     Every { minutes: u32 },
 }

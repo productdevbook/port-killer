@@ -49,6 +49,7 @@ nonisolated struct PKDRule: Codable, Sendable, Equatable, Identifiable {
     enum Trigger: Codable, Sendable, Equatable {
         case opened
         case closed
+        case clash
         case every(minutes: Int)
 
         private enum Keys: String, CodingKey { case on, minutes }
@@ -58,6 +59,7 @@ nonisolated struct PKDRule: Codable, Sendable, Equatable, Identifiable {
             switch try c.decode(String.self, forKey: .on) {
             case "opened": self = .opened
             case "closed": self = .closed
+            case "clash": self = .clash
             case "every": self = .every(minutes: try c.decode(Int.self, forKey: .minutes))
             case let other:
                 throw DecodingError.dataCorruptedError(forKey: .on, in: c, debugDescription: "unknown trigger \(other)")
@@ -69,6 +71,7 @@ nonisolated struct PKDRule: Codable, Sendable, Equatable, Identifiable {
             switch self {
             case .opened: try c.encode("opened", forKey: .on)
             case .closed: try c.encode("closed", forKey: .on)
+            case .clash: try c.encode("clash", forKey: .on)
             case .every(let minutes):
                 try c.encode("every", forKey: .on)
                 try c.encode(minutes, forKey: .minutes)
@@ -79,6 +82,7 @@ nonisolated struct PKDRule: Codable, Sendable, Equatable, Identifiable {
             switch self {
             case .opened: "When a port opens"
             case .closed: "When a port closes"
+            case .clash: "When a port is already taken"
             case .every(let minutes): "Every \(minutes) min"
             }
         }

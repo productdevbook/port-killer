@@ -14,6 +14,15 @@ struct AutomationTests {
         try PKDClient.decoder.decode([PKDRule].self, from: Data(rules.utf8))
     }
 
+    @Test("The clash trigger round-trips")
+    func clashTrigger() throws {
+        let json = #"[{"id": "c", "name": "Taken", "enabled": true, "when": {"on": "clash"}, "if": [], "then": [{"do": "notify"}]}]"#
+        let rules = try PKDClient.decoder.decode([PKDRule].self, from: Data(json.utf8))
+        #expect(rules[0].when == .clash)
+        let again = try PKDClient.decoder.decode([PKDRule].self, from: JSONEncoder().encode(rules))
+        #expect(again == rules)
+    }
+
     @Test("Decodes every kind of trigger, condition and action")
     func decodes() throws {
         let rules = try Self.decode()

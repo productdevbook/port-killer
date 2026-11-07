@@ -74,7 +74,7 @@ and a container owns its ports instead of `com.docker.backend`.
 | `pk routes`, `pk unexpose <id>` | Tunnels and forwards; they survive a daemon restart |
 | `pk machines`, `pk --host box …` | Other computers over SSH, macOS, Linux or Windows |
 | `pk migrate` | Bring over v3 favorites, watched ports and auto-kill rules |
-| `sudo pk helper install` | Optional privileged helper: ports of root and other users show their process (macOS, Linux); on Windows, run from an administrator terminal, it lets pkd count bytes per port |
+| `sudo pk helper install` | Optional privileged helper: ports of root and other users show their process (macOS, Linux), and on Linux a server that fails because its port is taken shows up in the activity log (`when = { on = "clash" }` in a rule); on Windows, run from an administrator terminal, it lets pkd count bytes per port |
 
 Every command takes `--json`.
 

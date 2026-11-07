@@ -185,8 +185,8 @@ enum Command {
         action: DaemonAction,
     },
     /// The privileged helper: names root's and other users' sockets on
-    /// macOS and Linux (install with sudo), counts bytes per port on
-    /// Windows (install from an administrator terminal)
+    /// macOS and Linux and spots ports already taken on Linux (install with
+    /// sudo); counts bytes per port on Windows (from an administrator terminal)
     Helper {
         #[command(subcommand)]
         action: HelperAction,

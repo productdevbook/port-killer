@@ -29,6 +29,7 @@ struct RuleEditor: View {
                 Picker("Trigger", selection: $draft.trigger) {
                     Text("A port opens").tag(Draft.TriggerKind.opened)
                     Text("A port closes").tag(Draft.TriggerKind.closed)
+                    Text("A port is already taken").tag(Draft.TriggerKind.clash)
                     Text("On a timer").tag(Draft.TriggerKind.every)
                 }
                 if draft.trigger == .every {
@@ -85,7 +86,7 @@ struct RuleEditor: View {
 extension RuleEditor {
     /// The form's fields; `rule` is nil until they make a valid rule
     struct Draft {
-        enum TriggerKind: Hashable { case opened, closed, every }
+        enum TriggerKind: Hashable { case opened, closed, clash, every }
 
         let id: String
         let enabled: Bool
@@ -115,6 +116,7 @@ extension RuleEditor {
             switch rule.when {
             case .opened: trigger = .opened
             case .closed: trigger = .closed
+            case .clash: trigger = .clash
             case .every(let minutes):
                 trigger = .every
                 everyMinutes = minutes
@@ -203,6 +205,7 @@ extension RuleEditor {
             let when: PKDRule.Trigger = switch trigger {
             case .opened: .opened
             case .closed: .closed
+            case .clash: .clash
             case .every: .every(minutes: everyMinutes)
             }
             return PKDRule(id: id, name: Self.trimmed(name), enabled: enabled, when: when, conditions: conditions, then: actions)

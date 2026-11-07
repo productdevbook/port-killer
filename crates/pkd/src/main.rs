@@ -8,6 +8,9 @@
 // handles
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+// Only the Linux helper sees clashes so far
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod clash;
 mod compare;
 mod config;
 mod daemon;
