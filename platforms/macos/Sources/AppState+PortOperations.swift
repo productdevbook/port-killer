@@ -33,12 +33,15 @@ extension AppState {
                 checkProcessTypeNotifications(oldPorts: previousPorts, newPorts: scanned)
             }
 
-            // Always update watcher state to keep transition baseline accurate.
-            checkWatchedPorts()
+            // pkd runs these once the app's settings are synced to it
+            if !automationsInDaemon {
+                // Always update watcher state to keep transition baseline accurate.
+                checkWatchedPorts()
 
-            // Check auto-kill rules
-            autoKillManager.check(ports: ports) { [weak self] port in
-                Task { await self?.killPort(port) }
+                // Check auto-kill rules
+                autoKillManager.check(ports: ports) { [weak self] port in
+                    Task { await self?.killPort(port) }
+                }
             }
 
             isScanning = false

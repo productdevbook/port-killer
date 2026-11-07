@@ -156,6 +156,11 @@ enum Command {
         /// Show what would change without saving anything
         #[arg(long)]
         dry_run: bool,
+        /// Keep matching the app: favorites and migrated rules removed there
+        /// go here too; Kubernetes forwards are left alone (the apps run this
+        /// after every edit)
+        #[arg(long)]
+        sync: bool,
     },
     /// Stop a route
     Unexpose { id: String },
@@ -331,7 +336,11 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Machines => machines(json).await,
         Command::Ui => ui::run().await,
         Command::Bridge => bridge().await,
-        Command::Migrate { from, dry_run } => migrate_cmd(from, dry_run, json).await,
+        Command::Migrate {
+            from,
+            dry_run,
+            sync,
+        } => migrate_cmd(from, dry_run, sync, json).await,
         Command::Rules => {
             let rules: Vec<Rule> = daemon().await?.call(m::RULES_LIST, Value::Null).await?;
             if json {
@@ -1102,7 +1111,12 @@ async fn bridge() -> Result<()> {
 
 // ---- v3 migration ----------------------------------------------------------
 
-async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool) -> Result<()> {
+async fn migrate_cmd(
+    from: Option<std::path::PathBuf>,
+    dry_run: bool,
+    sync: bool,
+    json: bool,
+) -> Result<()> {
     let sources = match from {
         Some(path) => vec![migrate::read_file(&path)?],
         None => migrate::discover()?,
@@ -1121,10 +1135,10 @@ async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool
     let mut report = Vec::new();
     let mut changed = false;
     for v3 in &sources {
-        let out = migrate::apply(v3, &mut config);
+        let out = migrate::apply(v3, &mut config, sync);
         changed |= !out.is_empty();
         let mut forwards = Vec::new();
-        for f in v3.forwards.iter().filter(|f| f.is_enabled) {
+        for f in v3.forwards.iter().filter(|f| f.is_enabled && !sync) {
             let taken = routes.iter().any(|r| {
                 r.spec.local_port == f.local_port
                     && !matches!(
@@ -1150,6 +1164,7 @@ async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool
                 "favorites": out.favorites,
                 "rules": out.rules,
                 "settings": out.settings,
+                "removed": out.removed,
                 "forwards": forwards.iter().map(|(f, taken, started)| json!({
                     "name": f.name,
                     "local_port": f.local_port,
@@ -1174,6 +1189,9 @@ async fn migrate_cmd(from: Option<std::path::PathBuf>, dry_run: bool, json: bool
         }
         for s in &out.settings {
             println!("  setting     {s}");
+        }
+        for r in &out.removed {
+            println!("  removed     {r}");
         }
         for (f, taken, started) in &forwards {
             let line = match started {

@@ -276,6 +276,14 @@ final class AppState {
     /// pkd's activity feed: a port opening, closing or being killed refreshes
     /// at once, and automation alerts show as notifications
     @ObservationIgnored var daemonEvents: PKDSubscription?
+    /// Hands favorites, watched ports and auto-kill rules to pkd
+    @ObservationIgnored let daemonSync = DaemonSync()
+
+    /// pkd runs the watched-port and auto-kill automations, so the app
+    /// doesn't run its own copies (which would notify and kill twice)
+    var automationsInDaemon: Bool {
+        daemonSync.owned && daemonEvents?.isConnected == true
+    }
 
     // MARK: - Initialization
 
@@ -302,10 +310,17 @@ final class AppState {
                     // pkd's automations notify through the app
                     guard let params, let alert = try? JSONDecoder().decode(PKDAlert.self, from: params) else { return }
                     Task { @MainActor in NotificationService.shared.notify(title: alert.title, body: alert.body) }
+                } else if method == "subscribed" {
+                    // (Re)connected: hand the app's automations over, then catch up
+                    Task { @MainActor in
+                        self?.daemonSync.schedule()
+                        await self?.refresh()
+                    }
                 } else {
                     Task { @MainActor in await self?.refresh() }
                 }
             }
+            daemonSync.start()
         }
     }
 

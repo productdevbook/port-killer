@@ -164,7 +164,11 @@ pub fn from_plist(bytes: &[u8], source: &str) -> Result<V3> {
     if let Some(a) = dict.get("favorites").and_then(|v| v.as_array()) {
         v3.favorites = a
             .iter()
-            .filter_map(|v| v.as_signed_integer())
+            // Integers from the app; other writers may store reals
+            .filter_map(|v| {
+                v.as_signed_integer()
+                    .or_else(|| v.as_real().filter(|r| r.fract() == 0.0).map(|r| r as i64))
+            })
             .filter_map(|n| u16::try_from(n).ok())
             .collect();
     }
@@ -243,17 +247,35 @@ pub struct Outcome {
     pub favorites: Vec<u16>,
     pub rules: Vec<String>,
     pub settings: Vec<String>,
+    /// With `sync`: favorites and migrated rules the app no longer has
+    pub removed: Vec<String>,
 }
 
 impl Outcome {
     pub fn is_empty(&self) -> bool {
-        self.favorites.is_empty() && self.rules.is_empty() && self.settings.is_empty()
+        self.favorites.is_empty()
+            && self.rules.is_empty()
+            && self.settings.is_empty()
+            && self.removed.is_empty()
     }
 }
 
-/// Merge v3 settings into `config`, keeping what is already there
-pub fn apply(v3: &V3, config: &mut Config) -> Outcome {
+/// Merge v3 settings into `config`, keeping what is already there.
+///
+/// With `sync` the app stays the editor: favorites and the migrated
+/// (`v3-…`) rules are made to match it, so an edit or a removal in the app
+/// reaches pkd. Rules written anywhere else are never touched.
+pub fn apply(v3: &V3, config: &mut Config, sync: bool) -> Outcome {
     let mut out = Outcome::default();
+    if sync {
+        config.favorites.retain(|p| {
+            let keep = v3.favorites.contains(p);
+            if !keep {
+                out.removed.push(format!("favorite :{p}"));
+            }
+            keep
+        });
+    }
     for &port in &v3.favorites {
         if port > 0 && !config.favorites.contains(&port) {
             config.favorites.push(port);
@@ -261,12 +283,54 @@ pub fn apply(v3: &V3, config: &mut Config) -> Outcome {
         }
     }
 
-    let mut add = |rule: Rule, config: &mut Config| {
-        if !config.rules.iter().any(|r| r.id == rule.id) {
-            out.rules.push(rule.name.clone());
-            config.rules.push(rule);
+    let wanted = rules_of(v3);
+    if sync {
+        config.rules.retain(|r| {
+            let keep = !r.id.starts_with("v3-") || wanted.iter().any(|w| w.id == r.id);
+            if !keep {
+                out.removed.push(r.name.clone());
+            }
+            keep
+        });
+    }
+    for rule in wanted {
+        match config.rules.iter_mut().find(|r| r.id == rule.id) {
+            None => {
+                out.rules.push(rule.name.clone());
+                config.rules.push(rule);
+            }
+            Some(have) if sync && *have != rule => {
+                out.rules.push(format!("{} (updated)", rule.name));
+                *have = rule;
+            }
+            Some(_) => {}
         }
-    };
+    }
+
+    if let Some(secs) = v3.refresh_secs {
+        let ms = secs.max(1) * 1_000;
+        if config.scan.min_interval_ms != ms {
+            config.scan.min_interval_ms = ms;
+            config.scan.max_interval_ms = config.scan.max_interval_ms.max(ms);
+            out.settings
+                .push(format!("scan every {secs}s at the fastest"));
+        }
+    }
+    if let Some(hide) = v3.hide_system {
+        if config.scan.hide_system != hide {
+            config.scan.hide_system = hide;
+            out.settings.push(format!(
+                "{} system processes",
+                if hide { "hide" } else { "show" }
+            ));
+        }
+    }
+    out
+}
+
+/// Watched ports and auto-kill rules as v4 rules, with fixed ids
+fn rules_of(v3: &V3) -> Vec<Rule> {
+    let mut out = Vec::new();
     for w in &v3.watched {
         let port = vec![Condition::Port {
             from: w.port,
@@ -274,30 +338,24 @@ pub fn apply(v3: &V3, config: &mut Config) -> Outcome {
         }];
         let notify = vec![Action::Notify { message: None }];
         if w.notify_on_start {
-            add(
-                Rule {
+            out.push(Rule {
                     id: format!("v3-watch-{}-opened", w.port),
                     name: format!("Notify when :{} starts", w.port),
                     enabled: true,
                     when: Trigger::Opened,
                     conditions: port.clone(),
                     then: notify.clone(),
-                },
-                config,
-            );
+                });
         }
         if w.notify_on_stop {
-            add(
-                Rule {
+            out.push(Rule {
                     id: format!("v3-watch-{}-closed", w.port),
                     name: format!("Notify when :{} stops", w.port),
                     enabled: true,
                     when: Trigger::Closed,
                     conditions: port,
                     then: notify,
-                },
-                config,
-            );
+                });
         }
     }
     for k in &v3.auto_kill {
@@ -331,37 +389,16 @@ pub fn apply(v3: &V3, config: &mut Config) -> Outcome {
         } else {
             k.name.trim().to_string()
         };
-        add(
-            Rule {
+        out.push(Rule {
                 id: format!("v3-autokill-{}", k.id.to_lowercase()),
                 name,
                 enabled: k.is_enabled,
                 when: Trigger::Every { minutes: 1 },
                 conditions,
                 then,
-            },
-            config,
-        );
+            });
     }
 
-    if let Some(secs) = v3.refresh_secs {
-        let ms = secs.max(1) * 1_000;
-        if config.scan.min_interval_ms != ms {
-            config.scan.min_interval_ms = ms;
-            config.scan.max_interval_ms = config.scan.max_interval_ms.max(ms);
-            out.settings
-                .push(format!("scan every {secs}s at the fastest"));
-        }
-    }
-    if let Some(hide) = v3.hide_system {
-        if config.scan.hide_system != hide {
-            config.scan.hide_system = hide;
-            out.settings.push(format!(
-                "{} system processes",
-                if hide { "hide" } else { "show" }
-            ));
-        }
-    }
     out
 }
 
@@ -411,7 +448,7 @@ mod tests {
     fn converts_to_rules_once() {
         let v3 = from_plist(PLIST.as_bytes(), "test").unwrap();
         let mut config = Config::default();
-        let out = apply(&v3, &mut config);
+        let out = apply(&v3, &mut config, false);
         assert_eq!(out.favorites, [3000, 5432]);
         assert_eq!(
             out.rules,
@@ -435,7 +472,40 @@ mod tests {
         let text = toml::to_string_pretty(&config).unwrap();
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), config);
 
-        assert!(apply(&v3, &mut config).is_empty());
+        assert!(apply(&v3, &mut config, false).is_empty());
+    }
+
+    #[test]
+    fn sync_follows_the_app() {
+        let mut v3 = from_plist(PLIST.as_bytes(), "test").unwrap();
+        let mut config = Config::default();
+        config.favorites.push(9999);
+        config.rules.push(Rule {
+            id: "mine".into(),
+            name: "Written by hand".into(),
+            enabled: true,
+            when: Trigger::Opened,
+            conditions: vec![],
+            then: vec![Action::Notify { message: None }],
+        });
+        apply(&v3, &mut config, true);
+        assert_eq!(config.favorites, [3000, 5432], "favorites follow the app");
+
+        // The app drops the watched port and changes the auto-kill timeout
+        v3.watched.clear();
+        v3.auto_kill[0].timeout_minutes = 10;
+        v3.favorites.retain(|&p| p != 5432);
+        let out = apply(&v3, &mut config, true);
+        assert_eq!(out.removed, ["favorite :5432", "Notify when :8080 starts"]);
+        assert_eq!(out.rules, ["Kill stale node (updated)"]);
+        let ids: Vec<&str> = config.rules.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["mine", "v3-autokill-a1b2c3d4-0000-0000-0000-000000000001"]);
+        assert!(apply(&v3, &mut config, true).is_empty());
+
+        // Without sync nothing is ever removed
+        v3.auto_kill.clear();
+        assert!(apply(&v3, &mut config, false).removed.is_empty());
+        assert_eq!(config.rules.len(), 2);
     }
 
     #[test]
@@ -452,13 +522,13 @@ mod tests {
         assert_eq!(v3.watched[0].port, 5173);
         assert_eq!(v3.refresh_secs, Some(10));
         let mut config = Config::default();
-        assert_eq!(apply(&v3, &mut config).rules, ["Notify when :5173 stops"]);
+        assert_eq!(apply(&v3, &mut config, false).rules, ["Notify when :5173 stops"]);
 
         let linux =
             br#"{"favorites": [8000, 8000], "use_tree_view": true, "hide_system_processes": true}"#;
         let v3 = from_json(linux, "linux").unwrap();
         let mut config = Config::default();
-        let out = apply(&v3, &mut config);
+        let out = apply(&v3, &mut config, false);
         assert_eq!(out.favorites, [8000]);
         assert!(
             out.settings.is_empty(),
