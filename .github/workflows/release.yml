@@ -116,6 +116,11 @@ jobs:
 
           echo "Updated version to ${VERSION} (build ${BUILD_NUMBER})"
 
+      - name: Setup Rust (pkd and pk ship inside the app)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
       - name: Build app bundle
         run: ./scripts/build-app.sh
 
@@ -147,6 +152,16 @@ jobs:
               --sign "$DEVELOPER_ID_NAME" \
               "$FRAMEWORKS_PATH/Sparkle.framework"
           fi
+
+          # Bundled daemon and CLI, before the app that seals them
+          for helper in pkd pk; do
+            if [ -f "$APP_PATH/Contents/MacOS/$helper" ]; then
+              codesign --force --options runtime --timestamp \
+                --identifier "com.portkiller.app.$helper" \
+                --sign "$DEVELOPER_ID_NAME" \
+                "$APP_PATH/Contents/MacOS/$helper"
+            fi
+          done
 
           # Sign main app
           codesign --force --options runtime --timestamp \

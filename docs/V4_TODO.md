@@ -27,7 +27,9 @@ Designs for everything below are on the v4 Design canvas.
 
 - [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
 - [ ] Shells run `pk migrate` (or its logic) once on first launch
-- [ ] Shells call the same install on first run (macOS app: SMAppService instead of a raw plist)
+- [ ] Shells call the same install on first run
+  - [x] macOS: the app registers its bundled `pkd` with `SMAppService.agent` (`Contents/Library/LaunchAgents/com.portkiller.app.pkd.plist`) unless a daemon already answers; Settings → General → "Background daemon" turns it off (unregisters, stops `pkd`). Tested: registers and starts, off stops and unregisters, on again restarts
+  - [ ] Windows, Linux
 - [x] Windows: the logon task is registered from XML (no 72 h run limit, logs to `%LOCALAPPDATA%\PortKiller\pkd.log` via `pkd --log-file`)
 - [x] Windows: a crashed `pkd` was not restarted (Task Scheduler only retries launch failures). The task now runs `pkd --supervise`, which restarts the daemon on a non-zero exit with backoff and exits with it on `pk daemon stop`. Verified: kill → back in ~3 s, stop stays stopped, uninstall leaves no process
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
@@ -70,6 +72,8 @@ Designs for everything below are on the v4 Design canvas.
 
 - [x] Standalone `pk` + `pkd` binaries: `release-cli.yml` on `pk-v*` tags builds macOS (arm64, x86_64), Linux gnu (x86_64, arm64), Windows (x86_64, arm64) on native runners, plus completions and SHA256SUMS, into a prerelease. Not run on GitHub yet; packaging and the x86_64 macOS cross build checked locally
 - [ ] Ship `pkd` and `pk` inside each app bundle (`release.yml`)
+  - [x] macOS: `build-app.sh` builds universal `pkd` + `pk` into `Contents/MacOS`; `release.yml` sets up Rust and signs both (hardened runtime) before the app, so notarization covers them. Built and verified locally; not run on GitHub yet
+  - [ ] Windows, Linux
 - [x] Homebrew formula pointing at the `pk-v*` archives: `packaging/homebrew/formula.sh` renders `Formula/pk.rb` from SHA256SUMS (macOS/Linux, arm/intel, `brew services` block); `release-cli.yml` pushes it to `productdevbook/homebrew-tap` with the existing deploy key. Installed, `brew test` and `brew audit` clean from a local tap; not run on GitHub yet
 - [ ] Sign / notarize the daemon with the macOS app
 - [x] v4 README (install, commands, rule format checked against `pkd`, crate map)

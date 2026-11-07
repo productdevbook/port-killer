@@ -140,6 +140,24 @@ echo "📋 Copying files..."
 cp "$BIN_DIR/$APP_NAME" "$MACOS_DIR/"
 cp "Resources/Info.plist" "$CONTENTS_DIR/"
 
+# pkd and pk ride along: the app registers pkd as its login agent
+# (SMAppService, Contents/Library/LaunchAgents) and talks to it
+REPO_ROOT="$(cd ../.. && pwd)"
+if command -v cargo >/dev/null 2>&1; then
+    echo "🦀 Building pkd and pk (universal)..."
+    (cd "$REPO_ROOT" && cargo build --release --locked -p pkd -p pk \
+        --target aarch64-apple-darwin --target x86_64-apple-darwin)
+    for bin in pkd pk; do
+        lipo -create -output "$MACOS_DIR/$bin" \
+            "$REPO_ROOT/target/aarch64-apple-darwin/release/$bin" \
+            "$REPO_ROOT/target/x86_64-apple-darwin/release/$bin"
+    done
+    mkdir -p "$CONTENTS_DIR/Library/LaunchAgents"
+    cp "Resources/com.portkiller.app.pkd.plist" "$CONTENTS_DIR/Library/LaunchAgents/"
+else
+    echo "  ⚠️ cargo not found: building the app without pkd"
+fi
+
 # Debug: List contents of build directory
 echo "📂 Contents of $BIN_DIR:"
 ls -la "$BIN_DIR/" | grep -E "\.bundle$|^total" || echo "  (no bundles found)"

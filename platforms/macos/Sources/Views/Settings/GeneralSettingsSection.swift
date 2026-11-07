@@ -2,6 +2,7 @@
 ///
 /// Displays general settings including:
 /// - Launch at login toggle
+/// - Background daemon (bundled pkd) toggle
 ///
 /// - Note: Uses LaunchAtLogin package for login item management.
 
@@ -12,6 +13,7 @@ import Defaults
 struct GeneralSettingsSection: View {
     @Default(.hideSystemProcesses) private var hideSystemProcesses
     @Default(.skipKillConfirmation) private var skipKillConfirmation
+    @Default(.runDaemon) private var runDaemon
 
     var body: some View {
         SettingsGroup("General", icon: "gearshape.fill") {
@@ -26,6 +28,19 @@ struct GeneralSettingsSection: View {
                     }
                 }
                 .toggleStyle(.switch)
+            }
+
+            if DaemonAgent.isBundled {
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title: "Background daemon",
+                    subtitle: "Run pkd at login: history, automations and the pk command keep working when the app is closed",
+                    isOn: $runDaemon
+                )
+                .onChange(of: runDaemon) { _, run in
+                    DaemonAgent.apply(run)
+                }
             }
 
 			SettingsToggleRow(

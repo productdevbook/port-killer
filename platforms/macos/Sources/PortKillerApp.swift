@@ -12,6 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Initialize notification service for watched port alerts
         NotificationService.shared.setup()
 
+        // Start the bundled pkd unless one already runs (or remove it, if turned off)
+        DaemonAgent.apply(Defaults[.runDaemon])
+
         // Monitor window visibility to toggle Dock icon
         NotificationCenter.default.addObserver(
             self,

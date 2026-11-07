@@ -13,6 +13,8 @@ extension Defaults.Keys {
     static let hideSystemProcesses = Key<Bool>("hideSystemProcesses", default: false)
     static let skipKillConfirmation = Key<Bool>("skipKillConfirmation", default: false)
     static let refreshInterval = Key<Int>("refreshInterval", default: 5)
+    /// Run the bundled pkd as a login item
+    static let runDaemon = Key<Bool>("runDaemon", default: true)
     static let cloudflaredProtocol = Key<CloudflaredProtocol>("cloudflaredProtocol", default: .http2)
 
     // Main window: whether the right-hand inspector (detail) pane is visible
