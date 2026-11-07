@@ -78,6 +78,8 @@ pub async fn report(daemon: &Daemon, q: CompareQuery) -> Result<CompareReport, R
             rss_bytes: Stat::of(&col(|s| s.rss_bytes as f64)),
             connections: Stat::of(&col(|s| f64::from(s.connections))),
             restarts: restarts(samples.iter().map(|s| s.pid)),
+            bytes_in: samples.iter().map(|s| s.bytes_in).sum(),
+            bytes_out: samples.iter().map(|s| s.bytes_out).sum(),
         });
     }
     Ok(CompareReport {

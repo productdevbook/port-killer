@@ -2,8 +2,8 @@
  * PortHistorySection.swift
  * PortKiller
  *
- * The last hour of a port as pkd recorded it: CPU, memory and open
- * connections, one point a minute. Hidden without pkd or before it has
+ * The last hour of a port as pkd recorded it: CPU, memory, open
+ * connections and traffic, one point a minute. Hidden without pkd or before it has
  * two points to draw.
  */
 
@@ -54,6 +54,12 @@ struct PortHistoryCharts: View {
             }
             MetricChart(title: "Connections", samples: samples, value: { Double($0.connections) }, minimumTop: 4) {
                 String(Int($0.rounded()))
+            }
+            // Only where pkd can count bytes (macOS and Linux)
+            if samples.contains(where: { $0.traffic > 0 }) {
+                MetricChart(title: "Traffic", samples: samples, value: { Double($0.traffic) }, minimumTop: 64 * 1024) {
+                    ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .binary) + "/min"
+                }
             }
         }
     }

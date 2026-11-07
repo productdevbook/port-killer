@@ -848,6 +848,20 @@ async fn history(port: u16, since: &str, json: bool) -> Result<()> {
         "conns {}",
         spark(samples.iter().map(|s| f64::from(s.connections)))
     );
+    let total_in: u64 = samples.iter().map(|s| s.bytes_in).sum();
+    let total_out: u64 = samples.iter().map(|s| s.bytes_out).sum();
+    if total_in + total_out > 0 {
+        println!(
+            "in    {}  {}",
+            spark(samples.iter().map(|s| s.bytes_in as f64)),
+            bytes(total_in)
+        );
+        println!(
+            "out   {}  {}",
+            spark(samples.iter().map(|s| s.bytes_out as f64)),
+            bytes(total_out)
+        );
+    }
     Ok(())
 }
 
@@ -1037,6 +1051,8 @@ fn compare_lines() -> Vec<(&'static str, Cell)> {
             "conns peak",
             Box::new(|r| format!("{:.0}", r.connections.max)),
         ),
+        ("traffic in", Box::new(|r| bytes(r.bytes_in))),
+        ("traffic out", Box::new(|r| bytes(r.bytes_out))),
         ("restarts", Box::new(|r| r.restarts.to_string())),
         ("samples", Box::new(|r| r.samples.to_string())),
     ]

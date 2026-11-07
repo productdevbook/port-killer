@@ -16,6 +16,18 @@ struct PKDClientTests {
         return try decoder.decode(PKDPortRow.self, from: Data(json.utf8))
     }
 
+    @Test("Decodes history samples with and without traffic")
+    func decodesSamples() throws {
+        let json = #"""
+        [{"at": 1000, "port": 3000, "pid": 42, "cpu_percent": 1.5, "rss_bytes": 2048, "connections": 3, "bytes_in": 900, "bytes_out": 24000},
+         {"at": 2000, "port": 3000, "pid": null, "cpu_percent": 0, "rss_bytes": 0, "connections": 0}]
+        """#
+        let samples = try PKDClient.decoder.decode([PKDSample].self, from: Data(json.utf8))
+        #expect(samples[0].traffic == 24_900)
+        // An older pkd sends no byte counts
+        #expect(samples[1].traffic == 0)
+    }
+
     @Test("Decodes a ports.list row")
     func decodesRow() throws {
         let row = try Self.decode(Self.row)

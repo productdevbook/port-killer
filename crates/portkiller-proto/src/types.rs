@@ -175,6 +175,11 @@ pub struct CompareRow {
     pub connections: Stat,
     /// Times the owning PID changed during the window (restarts, crashes)
     pub restarts: u32,
+    /// Bytes received and sent during the window; 0 where not measured
+    #[serde(default)]
+    pub bytes_in: u64,
+    #[serde(default)]
+    pub bytes_out: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]

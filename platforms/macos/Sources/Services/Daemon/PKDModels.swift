@@ -308,8 +308,13 @@ nonisolated struct PKDSample: Decodable, Sendable, Equatable, Identifiable {
     let cpuPercent: Double
     let rssBytes: Int64
     let connections: Int
+    /// Bytes through the port during this sample or bucket; absent from
+    /// older pkd and 0 where the OS gives no per-connection counters
+    let bytesIn: Int64?
+    let bytesOut: Int64?
 
     var id: Int64 { at }
+    var traffic: Int64 { (bytesIn ?? 0) + (bytesOut ?? 0) }
     var date: Date { Date(timeIntervalSince1970: TimeInterval(at) / 1000) }
 }
 
@@ -361,6 +366,10 @@ nonisolated struct PKDCompareReport: Codable, Sendable, Equatable {
         let rssBytes: Stat
         let connections: Stat
         let restarts: Int
+        let bytesIn: Int64?
+        let bytesOut: Int64?
+
+        var traffic: Int64 { (bytesIn ?? 0) + (bytesOut ?? 0) }
 
         var id: Int { port }
     }

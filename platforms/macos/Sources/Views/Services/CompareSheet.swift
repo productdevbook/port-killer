@@ -102,6 +102,10 @@ struct CompareSheet: View {
         }
     }
 
+    private func showsTraffic(_ report: PKDCompareReport) -> Bool {
+        report.rows.contains { $0.traffic > 0 }
+    }
+
     private func result(_ report: PKDCompareReport) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             Grid(alignment: .leading, horizontalSpacing: Spacing.lg, verticalSpacing: Spacing.sm) {
@@ -111,6 +115,9 @@ struct CompareSheet: View {
                     Text("CPU p95")
                     Text("Memory peak")
                     Text("Conns peak")
+                    if showsTraffic(report) {
+                        Text("Traffic")
+                    }
                 }
                 .textStyle(.rowSubtitle)
                 .foregroundStyle(.secondary)
@@ -127,6 +134,9 @@ struct CompareSheet: View {
                         Text(String(format: "%.1f%%", row.cpuPercent.p95))
                         Text(ByteCountFormatter.string(fromByteCount: Int64(row.rssBytes.max), countStyle: .memory))
                         Text(String(Int(row.connections.max)))
+                        if showsTraffic(report) {
+                            Text(ByteCountFormatter.string(fromByteCount: row.traffic, countStyle: .binary))
+                        }
                     }
                     .textStyle(.metadata)
                 }
