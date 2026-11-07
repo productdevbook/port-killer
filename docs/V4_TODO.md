@@ -97,5 +97,5 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Homebrew formula pointing at the `pk-v*` archives: `packaging/homebrew/formula.sh` renders `Formula/pk.rb` from SHA256SUMS (macOS/Linux, arm/intel, `brew services` block); `release-cli.yml` pushes it to `productdevbook/homebrew-tap` with the existing deploy key. Installed, `brew test` and `brew audit` clean from a local tap; not run on GitHub yet
 - [x] Sign / notarize the daemon with the macOS app: `release.yml` signs `Contents/MacOS/pkd` and `pk` with hardened runtime before the app, then notarizes the app and DMG, so both are covered. Wired with the existing Developer ID secrets; not run on GitHub yet (needs a push and a tag)
 - [x] v4 README (install, commands, rule format checked against `pkd`, crate map)
-- [ ] Website
+- [x] Website: `website/` is one static page (no build): what PortKiller does, the share card drawn by `pk card` as the hero, CLI and config examples, install. Light/dark, checked at 1280 and 390 px. `.github/workflows/website.yml` publishes it to GitHub Pages on pushes to main that touch `website/`; Pages has to be switched to "GitHub Actions" in the repo settings once, and a custom domain is up to you
 - [x] `CHANGELOG.md` for v4.0.0 (unreleased)

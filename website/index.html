@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortKiller</title>
+<meta name="description" content="See what runs on your ports, grouped by project. Stop it, share it, automate it. macOS, Windows, Linux and the terminal.">
+<meta property="og:title" content="PortKiller">
+<meta property="og:description" content="See what runs on your ports, grouped by project. Stop it, share it, automate it.">
+<meta property="og:image" content="card.svg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23FF6B6B'/><path d='M10 10l12 12M22 10L10 22' stroke='white' stroke-width='3.5' stroke-linecap='round'/></svg>">
+<style>
+:root {
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --ink: #18181b;
+  --muted: #5f5f66;
+  --line: #e6e6e3;
+  --brand: #e5484d;
+  --brand-soft: #fff0f0;
+  --code-bg: #f3f3f1;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: Inter, -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111113;
+    --surface: #18181b;
+    --ink: #f2f2f3;
+    --muted: #a1a1aa;
+    --line: #2a2a2f;
+    --brand: #ff6b6b;
+    --brand-soft: #2a1717;
+    --code-bg: #1d1d21;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 var(--sans);
+}
+a { color: inherit; text-underline-offset: 3px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+header.top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 0;
+}
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; }
+.logo i {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--brand);
+  display: inline-grid; place-items: center; color: #fff; font-style: normal; font-size: 15px;
+}
+nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+nav a:hover { color: var(--ink); }
+
+.hero { padding: 56px 0 40px; display: grid; gap: 40px; }
+.hero h1 {
+  font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -0.02em;
+  margin: 0 0 18px; font-weight: 700; max-width: 14ch;
+}
+.hero p.lede { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 46ch; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px;
+  font-weight: 600; text-decoration: none; border: 1px solid var(--line); background: var(--surface);
+}
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.hero figure { margin: 0; }
+.hero figure img {
+  width: 100%; height: auto; display: block; border-radius: 14px;
+  border: 1px solid var(--line); box-shadow: 0 20px 50px -24px rgba(0,0,0,.35);
+}
+.hero figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+@media (min-width: 900px) {
+  .hero { grid-template-columns: 1fr 1.15fr; align-items: center; }
+}
+
+pre, code { font-family: var(--mono); font-size: 14px; }
+pre {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 18px; overflow-x: auto; margin: 0; line-height: 1.55;
+}
+code.inline { background: var(--code-bg); padding: 2px 6px; border-radius: 6px; }
+.c { color: var(--muted); }
+
+section { padding: 48px 0; border-top: 1px solid var(--line); }
+section h2 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 8px; }
+section > .wrap > p.sub { color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+}
+.card h3 { margin: 0 0 6px; font-size: 17px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card .tag {
+  display: inline-block; font-size: 12px; font-weight: 600; color: var(--brand);
+  background: var(--brand-soft); padding: 2px 8px; border-radius: 99px; margin-bottom: 10px;
+}
+
+.split { display: grid; gap: 24px; }
+.hero > *, .split > *, .grid > * { min-width: 0; }
+h2 code { font-size: inherit; }
+@media (max-width: 560px) { nav a:not(:last-child) { display: none; } }
+@media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
+
+table.install { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.install td { padding: 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.install td:first-child { width: 110px; font-weight: 600; }
+table.install code { word-break: break-word; }
+
+footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="./"><i>×</i>PortKiller</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#cli">CLI</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/productdevbook/port-killer">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Know what’s on your ports.</h1>
+      <p class="lede">
+        Every listening port with the process, project and branch behind it.
+        Stop a whole dev server in one go, share a port through a tunnel, and let
+        automations clean up while you work. On macOS, Windows, Linux and in the terminal.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install</a>
+        <a class="btn" href="https://github.com/productdevbook/port-killer">Source on GitHub</a>
+      </div>
+    </div>
+    <figure>
+      <img src="card.svg" width="1200" height="675" alt="A PortKiller share card comparing a Next.js and a Bun dev server: CPU average and p95, memory peak and connection peak for each">
+      <figcaption><code class="inline">pk compare 3000 3001 --card card.svg</code>: put your own load on two servers and get a card to share.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>One daemon, every surface</h2>
+    <p class="sub">
+      <code class="inline">pkd</code> watches your ports in the background. The menu bar app,
+      the Windows tray, the Linux tray and the <code class="inline">pk</code> command all read
+      the same live picture, so what you see in one is what the others see.
+    </p>
+    <div class="grid">
+      <div class="card"><span class="tag">Services</span><h3>Grouped by project</h3><p>Ports roll up into services (a process tree or a container) and services into projects, with the git branch. Stop the service, not just a PID.</p></div>
+      <div class="card"><span class="tag">Activity</span><h3>A log of what changed</h3><p>What opened, what closed, what was killed and from where: menu bar, tray, terminal or an automation.</p></div>
+      <div class="card"><span class="tag">Automations</span><h3>When, if, then</h3><p>Notify when a port opens, stop dev servers idle for an hour, call a webhook when the API goes down. They run with the app closed.</p></div>
+      <div class="card"><span class="tag">Routes</span><h3>Share a port</h3><p>Cloudflare, Tailscale, ngrok or any tunnel tool you describe in config, plus Kubernetes forwards. Supervised, restarted, and still up after the app quits.</p></div>
+      <div class="card"><span class="tag">History</span><h3>CPU, memory, connections</h3><p>The last hour of every port, and side-by-side compare under your own load, with a share card at the end.</p></div>
+      <div class="card"><span class="tag">Machines</span><h3>Other computers too</h3><p>List another box’s ports over SSH, macOS, Linux or Windows, with <code class="inline">pk --host</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="cli">
+  <div class="wrap">
+    <h2>The <code>pk</code> command</h2>
+    <p class="sub">Everything the apps do, scriptable. Every command takes <code class="inline">--json</code>.</p>
+    <div class="split">
+<pre><span class="c"># what is running, by project</span>
+pk
+<span class="c"># every listening port, flat</span>
+pk ls
+<span class="c"># stop whatever holds 3000, children included</span>
+pk kill 3000
+<span class="c"># free the port, then start your server on it</span>
+pk free 3000 -- pnpm dev
+<span class="c"># a public URL for 3000 for half an hour</span>
+pk expose 3000 --for 30m
+<span class="c"># a cluster service on localhost</span>
+pk forward svc/api 8080:80
+<span class="c"># the full-screen live view</span>
+pk ui</pre>
+<pre><span class="c"># ~/.config/portkiller/config.toml</span>
+favorites = [3000, 5432]
+
+[[rules]]
+id = "idle-storybook"
+name = "Stop idle storybook"
+when = { on = "every", minutes = 10 }
+if = [
+  { type = "process", contains = "storybook" },
+  { type = "idle_for", minutes = 30 },
+]
+then = [{ do = "kill" }, { do = "notify" }]
+
+[[providers]]
+name = "bore"
+command = ["bore", "local", "{port}", "--to", "bore.pub"]
+live = "bore.pub:"</pre>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">The apps bundle <code class="inline">pkd</code> and <code class="inline">pk</code> and start the daemon for you. The CLI works on its own too.</p>
+    <table class="install">
+      <tr><td>macOS</td><td><code>brew install --cask productdevbook/tap/portkiller</code><br><span class="c">or the .dmg from <a href="https://github.com/productdevbook/port-killer/releases">Releases</a></span></td></tr>
+      <tr><td>Windows</td><td>The .zip from <a href="https://github.com/productdevbook/port-killer/releases">Releases</a></td></tr>
+      <tr><td>Linux</td><td>The AppImage from <a href="https://github.com/productdevbook/port-killer/releases">Releases</a></td></tr>
+      <tr><td>CLI only</td><td><code>brew install productdevbook/tap/pk</code>, then <code>pk daemon install</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>PortKiller is open source under the MIT license.</span>
+    <span><a href="https://github.com/productdevbook/port-killer">GitHub</a> · <a href="https://github.com/productdevbook/port-killer/releases">Releases</a> · <a href="https://github.com/sponsors/productdevbook">Sponsor</a></span>
+  </div>
+</footer>
+</body>
+</html>
