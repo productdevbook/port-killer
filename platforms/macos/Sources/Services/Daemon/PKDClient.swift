@@ -10,8 +10,9 @@ import Foundation
 import Darwin
 
 enum PKDError: Error, Equatable {
-    /// No daemon listening on the socket
+    /// No daemon to talk to; nothing was sent
     case notRunning
+    /// The request went out but no answer came back: pkd may be acting on it
     case io(String)
     case rpc(code: Int, message: String)
     case decode(String)
@@ -106,7 +107,7 @@ nonisolated struct PKDClient: Sendable {
 
     func connect() throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw PKDError.io("socket: \(errno)") }
+        guard fd >= 0 else { throw PKDError.notRunning }
 
         var noSigPipe: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
@@ -120,7 +121,7 @@ nonisolated struct PKDClient: Sendable {
         let capacity = MemoryLayout.size(ofValue: addr.sun_path)
         guard path.count < capacity else {
             close(fd)
-            throw PKDError.io("socket path too long")
+            throw PKDError.notRunning
         }
         withUnsafeMutableBytes(of: &addr.sun_path) { raw in
             raw.copyBytes(from: path)
@@ -131,12 +132,8 @@ nonisolated struct PKDClient: Sendable {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, len) }
         }
         guard rc == 0 else {
-            let err = errno
             close(fd)
-            if err == ENOENT || err == ECONNREFUSED {
-                throw PKDError.notRunning
-            }
-            throw PKDError.io("connect: \(String(cString: strerror(err)))")
+            throw PKDError.notRunning
         }
         return fd
     }

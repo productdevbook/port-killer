@@ -57,18 +57,19 @@ actor DaemonPortScanner: PortScannerProtocol {
 
     /// nil when pkd could not be reached; an outcome (maybe with failures) otherwise
     private func kill(pid: Int, force: Bool) -> PKDKillOutcome? {
+        // A graceful kill waits up to 2.5 s per process before forcing
+        var killer = client
+        killer.timeout = 15
         do {
-            let outcome: PKDKillOutcome = try client.call("kill", PKDKillParams.pid(pid, force: force))
+            let outcome: PKDKillOutcome = try killer.call("kill", PKDKillParams.pid(pid, force: force))
             usingDaemon = true
             return outcome
         } catch PKDError.notRunning {
             usingDaemon = false
             return nil
-        } catch PKDError.io {
-            usingDaemon = false
-            return nil
         } catch {
-            // pkd answered with an error (e.g. no such process): don't retry locally
+            // pkd got the request (an error answer, or no answer in time):
+            // it may be killing still, so don't kill again locally
             return PKDKillOutcome(stopped: [], failed: [.init(pid: pid, error: String(describing: error))])
         }
     }
