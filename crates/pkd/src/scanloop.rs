@@ -51,7 +51,16 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
             Vec::new()
         };
         let mut state = worker.scan.lock().unwrap();
-        let snapshot = state.scanner.scan()?;
+        #[allow(unused_mut)]
+        let mut snapshot = state.scanner.scan()?;
+        // Other users' and root's sockets come without an owner; the
+        // privileged helper, when installed, knows them
+        #[cfg(unix)]
+        if snapshot.listeners.iter().any(|l| l.pid.is_none()) {
+            if let Some(full) = crate::helper::ask(&crate::helper::socket_path()) {
+                snapshot.fill_owners(&full);
+            }
+        }
         let inventory = inventory::build(&snapshot, &containers, &mut state.projects);
         anyhow::Ok((snapshot, inventory))
     })

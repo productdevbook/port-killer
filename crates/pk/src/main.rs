@@ -4,6 +4,8 @@
 //! and `pk free` still work by scanning in-process.
 
 mod fmt;
+#[cfg(unix)]
+mod helper;
 mod local;
 mod migrate;
 mod service;
@@ -182,6 +184,22 @@ enum Command {
         #[command(subcommand)]
         action: DaemonAction,
     },
+    /// The privileged helper that names root's and other users' sockets
+    /// (macOS, Linux; install and uninstall need sudo)
+    #[cfg(unix)]
+    Helper {
+        #[command(subcommand)]
+        action: HelperAction,
+    },
+}
+
+#[cfg(unix)]
+#[derive(Subcommand)]
+enum HelperAction {
+    Status,
+    /// Install as a system service (systemd, launchd) and start it
+    Install,
+    Uninstall,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -370,7 +388,57 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Daemon { action } => daemon_cmd(action, json).await,
+        #[cfg(unix)]
+        Command::Helper { action } => helper_cmd(action, json),
     }
+}
+
+#[cfg(unix)]
+fn helper_cmd(action: HelperAction, json: bool) -> Result<()> {
+    match action {
+        HelperAction::Status => {
+            let (installed, running) = (helper::is_installed(), helper::answers());
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "installed": installed, "running": running, "socket": helper::SOCKET })
+                );
+            } else {
+                println!(
+                    "helper {}{}",
+                    if installed {
+                        "installed"
+                    } else {
+                        "not installed"
+                    },
+                    if running { ", answering on " } else { "" }
+                );
+                if running {
+                    println!("  {}", helper::SOCKET);
+                }
+            }
+        }
+        HelperAction::Install => {
+            let exe = pkd_path().context("cannot find the `pkd` binary next to pk or on PATH")?;
+            helper::install(&exe)?;
+            for _ in 0..50 {
+                if helper::answers() {
+                    println!("helper installed and running; pkd now sees every listener's owner");
+                    return Ok(());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            bail!("helper installed but not answering on {}", helper::SOCKET);
+        }
+        HelperAction::Uninstall => {
+            if helper::uninstall()? {
+                println!("helper removed");
+            } else {
+                println!("helper was not installed");
+            }
+        }
+    }
+    Ok(())
 }
 
 // ---- connection -----------------------------------------------------------

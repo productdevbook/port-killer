@@ -43,6 +43,49 @@ impl Snapshot {
         self.listeners.iter().filter(move |l| l.port == port)
     }
 
+    /// Fill in owners we couldn't see (another user's or root's sockets)
+    /// from a snapshot taken with more rights. Returns how many listeners
+    /// got an owner.
+    pub fn fill_owners(&mut self, from: &Snapshot) -> usize {
+        let mut filled = 0;
+        let mut listeners = Vec::with_capacity(self.listeners.len());
+        for l in std::mem::take(&mut self.listeners) {
+            if l.pid.is_some() {
+                listeners.push(l);
+                continue;
+            }
+            let owners: Vec<&Listener> = from
+                .listeners
+                .iter()
+                .filter(|o| {
+                    o.pid.is_some()
+                        && o.port == l.port
+                        && o.protocol == l.protocol
+                        && o.address == l.address
+                })
+                .collect();
+            if owners.is_empty() {
+                listeners.push(l);
+                continue;
+            }
+            filled += 1;
+            for o in owners {
+                let pid = o.pid.unwrap();
+                if let Some(p) = from.processes.get(&pid) {
+                    self.processes.entry(pid).or_insert_with(|| p.clone());
+                }
+                listeners.push(Listener {
+                    pid: Some(pid),
+                    ..l.clone()
+                });
+            }
+        }
+        listeners.sort_by_key(|l| (l.port, l.protocol as u8, l.pid, l.address));
+        listeners.dedup();
+        self.listeners = listeners;
+        filled
+    }
+
     /// PIDs holding a port
     pub fn pids_on_port(&self, port: u16) -> Vec<u32> {
         let mut pids: Vec<u32> = self.on_port(port).filter_map(|l| l.pid).collect();

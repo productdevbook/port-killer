@@ -12,6 +12,8 @@ mod compare;
 mod config;
 mod daemon;
 mod handlers;
+#[cfg(unix)]
+mod helper;
 mod kill;
 mod machines;
 mod routes;
@@ -50,12 +52,31 @@ struct Args {
     /// restart on failure themselves (Task Scheduler)
     #[arg(long)]
     supervise: bool,
+
+    /// Run as the privileged helper instead (as root, from the system
+    /// service manager): tell every local pkd who owns the sockets it
+    /// can't see. Listens on `--socket`, else the system-wide default
+    #[cfg(unix)]
+    #[arg(long)]
+    helper: bool,
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
     if args.supervise {
         return supervise();
+    }
+    #[cfg(unix)]
+    if args.helper {
+        tracing_subscriber::fmt()
+            .with_env_filter(EnvFilter::new("info"))
+            .with_target(false)
+            .init();
+        let path = args
+            .socket
+            .map(PathBuf::from)
+            .unwrap_or_else(helper::socket_path);
+        return helper::serve(&path);
     }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
