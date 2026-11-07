@@ -10,7 +10,7 @@ A native Windows app for finding and killing processes on open ports. Perfect fo
 - 🔎 Search by port or process name
 - ⭐ Favorite ports for quick access
 - 👁️ Watch ports and get notifications
-- 🎨 Modern Windows 11 design with WinUI 3
+- 🎨 Native WPF window with a tray icon
 - 🔔 System tray integration
 
 ## Requirements
@@ -102,8 +102,9 @@ dotnet publish -c Release -r win-x64 --self-contained
 
 ### Technology Stack
 
-- **Language**: C# 12 with .NET 8
-- **UI Framework**: WinUI 3 (Windows App SDK)
+- **Language**: C# 13 with .NET 9
+- **UI Framework**: WPF, tray via Hardcodet.NotifyIcon.Wpf
+- **Backend**: `pkd` over its named pipe when it runs (bundled `pk`/`pkd`), in-process scanning otherwise
 - **Architecture**: MVVM with CommunityToolkit.Mvvm
 - **DI Container**: Microsoft.Extensions.DependencyInjection
 
@@ -207,12 +208,12 @@ Make sure you're running as Administrator. Some ports require elevated privilege
 
 | Feature | macOS | Windows |
 |---------|-------|---------|
-| Port Scanning | `lsof` | Win32 API |
+| Port Scanning | `pkd` (fallback: `lsof`) | `pkd` (fallback: Win32 API) |
 | Process Killing | `kill -15/-9` | `Process.Kill()` |
-| UI Framework | SwiftUI | WinUI 3 |
+| UI Framework | SwiftUI | WPF |
 | System Tray | MenuBarExtra | TaskbarIcon |
-| Notifications | UNNotification | AppNotification |
-| Settings Storage | UserDefaults | ApplicationData |
+| Notifications | UNNotification | Tray balloon |
+| Settings Storage | UserDefaults | JSON in `%LOCALAPPDATA%` |
 
 ## Contributing
 
