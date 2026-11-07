@@ -38,7 +38,8 @@ Designs for everything below are on the v4 Design canvas.
 - [x] Clash events from `pk free`: `KillParams.clash_for` logs `:3000 was taken; freed it for `pnpm dev`` next to the kill (nothing when the port was already free)
 - [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)
 - [x] `closed` raced ahead of `killed` for ports PortKiller itself stopped; such `closed` events are now dropped
-- [ ] Inspectr provider and community provider plugins (ngrok)
+- [x] ngrok provider: `pk expose 3000 --via ngrok [--hostname static.domain]` runs `ngrok http --log stdout --log-format json`, live on the `started tunnel` line, failure reason from the JSON `err`. Outbound tunnels not live within 90 s now fail with what they last said (ngrok retries forever), and each distinct reason lands in the activity log while starting. Failure paths tested against real ngrok 3.39 (no authtoken, no DNS); the live path needs an account
+- [ ] Inspectr provider, community provider plugins
 - [x] Persist routes across daemon restarts: running routes live in the store's `routes` table and come back on start (remaining expiry kept); a crash's orphaned cloudflared/kubectl is stopped first by saved PID + executable name; explicit stop, failure or expiry forgets them. Tested on Linux and Windows (graceful stop, `kill -9`, expiry, unexpose)
 - [ ] UniFFI bindings of `portkiller-core` / `portkiller-proto` types for the native shells
 

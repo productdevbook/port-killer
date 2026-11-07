@@ -107,7 +107,8 @@ enum Command {
         /// Named tunnel (with --via named)
         #[arg(long)]
         tunnel: Option<String>,
-        /// Public hostname (with --via named)
+        /// Public hostname (with --via named), or a static domain on your
+        /// ngrok account (with --via ngrok)
         #[arg(long)]
         hostname: Option<String>,
         /// Stop automatically after: 30m, 2h
@@ -168,6 +169,8 @@ enum Via {
     Tailscale,
     /// Tailscale funnel, public
     Funnel,
+    /// ngrok (run `ngrok config add-authtoken` once first)
+    Ngrok,
 }
 
 #[derive(Subcommand)]
@@ -255,6 +258,7 @@ async fn run(cli: Cli) -> Result<()> {
                 },
                 Via::Tailscale => RouteKind::TailscaleServe,
                 Via::Funnel => RouteKind::TailscaleFunnel,
+                Via::Ngrok => RouteKind::Ngrok { domain: hostname },
             };
             start_route(kind, port, duration, json).await
         }

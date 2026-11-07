@@ -312,6 +312,12 @@ pub enum RouteKind {
     TailscaleServe,
     /// Public through Tailscale Funnel
     TailscaleFunnel,
+    /// ngrok, with its authtoken already configured; `domain` is a static
+    /// domain on the account, otherwise ngrok picks one
+    Ngrok {
+        #[serde(default)]
+        domain: Option<String>,
+    },
     /// Inbound: a Kubernetes service brought to localhost
     Kubectl {
         #[serde(default)]
@@ -341,6 +347,7 @@ impl RouteKind {
         match self {
             RouteKind::CloudflareQuick | RouteKind::CloudflareNamed { .. } => "cloudflared",
             RouteKind::TailscaleServe | RouteKind::TailscaleFunnel => "tailscale",
+            RouteKind::Ngrok { .. } => "ngrok",
             RouteKind::Kubectl { .. } => "kubectl",
         }
     }

@@ -23,6 +23,9 @@ use tokio::process::Command;
 use tokio::sync::oneshot;
 
 const MAX_OUTBOUND_RESTARTS: u32 = 3;
+/// A tunnel that is not live by then is failed with what it last said;
+/// ngrok, for one, retries a bad network or token forever
+const LIVE_TIMEOUT: Duration = Duration::from_secs(90);
 
 struct Entry {
     route: Route,
@@ -364,6 +367,7 @@ fn via(kind: &RouteKind) -> &'static str {
         RouteKind::TailscaleServe => "tailscale serve",
         RouteKind::TailscaleFunnel => "tailscale funnel",
         RouteKind::Kubectl { .. } => "kubectl",
+        RouteKind::Ngrok { .. } => "ngrok",
     }
 }
 
@@ -400,6 +404,26 @@ fn command_for(spec: &RouteSpec) -> Command {
                 .arg(tunnel);
             c
         }
+        RouteKind::Ngrok { domain } => {
+            let mut c = Command::new("ngrok");
+            c.args([
+                "http",
+                &port.to_string(),
+                "--log",
+                "stdout",
+                "--log-format",
+                "json",
+            ]);
+            if let Some(d) = domain {
+                let url = if d.contains("://") {
+                    d.clone()
+                } else {
+                    format!("https://{d}")
+                };
+                c.args(["--url", &url]);
+            }
+            c
+        }
         RouteKind::Kubectl {
             context,
             namespace,
@@ -431,8 +455,22 @@ fn live_address(spec: &RouteSpec, line: &str) -> Option<String> {
         RouteKind::Kubectl { .. } => line
             .contains("Forwarding from")
             .then(|| format!("localhost:{}", spec.local_port)),
+        RouteKind::Ngrok { .. } => {
+            let v: serde_json::Value = serde_json::from_str(line).ok()?;
+            (v.get("msg")?.as_str()? == "started tunnel")
+                .then(|| v.get("url")?.as_str().map(String::from))
+                .flatten()
+        }
         _ => None,
     }
+}
+
+/// The reason in a JSON log line (ngrok puts it in `err`), first line only
+fn reason_of(line: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    let err = v.get("err")?.as_str()?;
+    let first = err.lines().map(str::trim).find(|l| !l.is_empty())?;
+    (first != "<nil>").then(|| first.to_string())
 }
 
 async fn supervise(
@@ -474,18 +512,42 @@ async fn supervise(
         let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
         let mut err = BufReader::new(child.stderr.take().unwrap()).lines();
         let mut last_line = String::new();
+        let mut reason: Option<String> = None;
         let mut went_live = false;
         drop(daemon);
 
         let (mut out_open, mut err_open) = (true, true);
+        let deadline = tokio::time::sleep(LIVE_TIMEOUT);
+        tokio::pin!(deadline);
+        let mut timed_out = false;
+        let mut reported: Option<String> = None;
         let stopped: Option<String> = loop {
             let line = tokio::select! {
                 reason = &mut stop_rx => break Some(reason.unwrap_or_else(|_| "stopped".into())),
                 l = out.next_line(), if out_open => l.ok().flatten().or_else(|| { out_open = false; None }),
                 l = err.next_line(), if err_open => l.ok().flatten().or_else(|| { err_open = false; None }),
                 _ = child.wait() => break None,
+                _ = &mut deadline, if !inbound && !went_live => {
+                    timed_out = true;
+                    break None;
+                }
             };
             let Some(line) = line else { continue };
+            // Say why it is not live yet, once per distinct reason
+            if let Some(why) = reason_of(&line).filter(|_| !went_live) {
+                if reported.as_ref() != Some(&why) {
+                    if let Some(d) = weak.upgrade() {
+                        let mut e = Event::new(
+                            EventKind::Route,
+                            format!(":{} {}: {why}", spec.local_port, via(&spec.kind)),
+                            Actor::System,
+                        );
+                        e.port = Some(spec.local_port);
+                        d.record(e);
+                    }
+                    reported = Some(why);
+                }
+            }
             if let Some(addr) = live_address(&spec, &line) {
                 went_live = true;
                 attempt = 0;
@@ -503,6 +565,11 @@ async fn supervise(
                     }
                 }
             }
+            // ngrok's last words are often a plain "exiting"; the reason
+            // came on an earlier line
+            if reason_of(&line).is_some() {
+                reason = Some(line.clone());
+            }
             if !line.trim().is_empty() {
                 last_line = line;
             }
@@ -514,6 +581,18 @@ async fn supervise(
             if let Some(h) = helpers.get_mut(&pid) {
                 h.1 = now_ms();
             }
+        }
+        if timed_out {
+            let _ = child.kill().await;
+            let error = match reason.as_deref().and_then(reason_of) {
+                Some(why) => format!("not live after {}s: {why}", LIVE_TIMEOUT.as_secs()),
+                None => format!("not live after {}s", LIVE_TIMEOUT.as_secs()),
+            };
+            daemon.routes.update(&id, |r| {
+                r.state = RouteState::Failed { error };
+                r.pid = None;
+            });
+            return;
         }
         if let Some(reason) = stopped {
             let _ = child.kill().await;
@@ -528,10 +607,10 @@ async fn supervise(
         attempt += 1;
         let give_up = !inbound && (attempt > MAX_OUTBOUND_RESTARTS || !went_live);
         if give_up {
-            let error = if last_line.is_empty() {
-                "exited".to_string()
-            } else {
-                last_line
+            let error = match reason.as_deref().and_then(reason_of) {
+                Some(why) => why,
+                None if last_line.is_empty() => "exited".to_string(),
+                None => last_line.trim().to_string(),
             };
             daemon.routes.update(&id, |r| {
                 r.state = RouteState::Failed { error };
@@ -709,6 +788,54 @@ mod tests {
         assert_eq!(
             live_address(&k, "Forwarding from 127.0.0.1:3000 -> 443").as_deref(),
             Some("localhost:3000")
+        );
+    }
+
+    #[test]
+    fn spots_ngrok_url_and_reason() {
+        let n = spec(RouteKind::Ngrok { domain: None });
+        let live = r#"{"addr":"http://localhost:3000","lvl":"info","msg":"started tunnel","name":"command_line","obj":"tunnels","t":"2026-11-07T10:00:00Z","url":"https://ab12.ngrok-free.app"}"#;
+        assert_eq!(
+            live_address(&n, live).as_deref(),
+            Some("https://ab12.ngrok-free.app")
+        );
+        assert_eq!(live_address(&n, r#"{"msg":"open config file"}"#), None);
+        assert_eq!(live_address(&n, "not json"), None);
+
+        let auth = r#"{"err":"authentication failed: Usage of ngrok requires a verified account and authtoken.\r\n\r\nSign up for an account: https://dashboard.ngrok.com/signup\r\n\r\nERR_NGROK_4018\r\n","lvl":"eror","msg":"session closing","obj":"tunnels.session"}"#;
+        assert_eq!(
+            reason_of(auth).as_deref(),
+            Some(
+                "authentication failed: Usage of ngrok requires a verified account and authtoken."
+            )
+        );
+        assert_eq!(reason_of(r#"{"err":"<nil>","msg":"x"}"#), None);
+        assert_eq!(reason_of("plain words"), None);
+    }
+
+    #[test]
+    fn ngrok_command_line() {
+        let n = spec(RouteKind::Ngrok {
+            domain: Some("pk.example.dev".into()),
+        });
+        let cmd = command_for(&n);
+        let args: Vec<_> = cmd
+            .as_std()
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            [
+                "http",
+                "3000",
+                "--log",
+                "stdout",
+                "--log-format",
+                "json",
+                "--url",
+                "https://pk.example.dev"
+            ]
         );
     }
 

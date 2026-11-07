@@ -69,7 +69,7 @@ and a container owns its ports instead of `com.docker.backend`.
 | `pk events [-f]` | Activity log: what started, stopped, clashed, was killed |
 | `pk history 3000 --since 6h` | CPU, memory and connections of a port over time |
 | `pk compare 3000 3001 --for 2m` | Two running ports side by side while you load them |
-| `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel`) |
+| `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel\|ngrok`) |
 | `pk forward svc/api 8080:80` | Kubernetes service on localhost, reconnecting |
 | `pk routes`, `pk unexpose <id>` | Tunnels and forwards; they survive a daemon restart |
 | `pk machines`, `pk --host box …` | Other computers over SSH, macOS, Linux or Windows |
