@@ -72,7 +72,7 @@ struct MainWindowView: View {
 
     /// Pages that have something to show in the inspector pane
     private var hasInspector: Bool {
-        ![.settings, .sponsors, .routes, .services, .activity].contains(appState.selectedSidebarItem)
+        ![.settings, .sponsors, .routes, .services, .automations, .activity].contains(appState.selectedSidebarItem)
     }
 
     /// Persisted inspector visibility, forced hidden on pages without inspector content
@@ -111,6 +111,11 @@ struct MainWindowView: View {
         case .routes:
             RoutesView()
                 .id("routes")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
+        case .automations:
+            AutomationsView()
+                .id("automations")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
         case .services:

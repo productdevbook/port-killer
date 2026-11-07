@@ -67,6 +67,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
     case cloudflareTunnels
     case routes
     case services
+    case automations
     case activity
     case sponsors
     case settings
@@ -81,6 +82,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .cloudflareTunnels: return "cloudflare-tunnels"
         case .routes: return "routes"
         case .services: return "services"
+        case .automations: return "automations"
         case .activity: return "activity"
         case .sponsors: return "sponsors"
         case .settings: return "settings"
@@ -97,6 +99,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .cloudflareTunnels: return "Cloudflare Tunnels"
         case .routes: return "Routes"
         case .services: return "Services"
+        case .automations: return "Automations"
         case .activity: return "Activity"
         case .sponsors: return "Sponsors"
         case .settings: return "Settings"
@@ -107,7 +110,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
     var showsPorts: Bool {
         switch self {
         case .allPorts, .favorites, .watched, .processType: return true
-        case .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .activity, .sponsors, .settings: return false
+        case .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .automations, .activity, .sponsors, .settings: return false
         }
     }
 
@@ -121,6 +124,7 @@ enum SidebarItem: Hashable, Identifiable, Sendable {
         case .cloudflareTunnels: return "cloud.fill"
         case .routes: return "arrow.left.arrow.right"
         case .services: return "square.stack.3d.up"
+        case .automations: return "bolt.fill"
         case .activity: return "clock.arrow.circlepath"
         case .sponsors: return "heart.fill"
         case .settings: return "gear"

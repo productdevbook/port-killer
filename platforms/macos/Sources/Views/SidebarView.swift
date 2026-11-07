@@ -21,6 +21,7 @@ struct SidebarView: View {
 
                 if appState.daemonAvailable {
                     sidebarRow(.services, count: appState.services.services.count)
+                    sidebarRow(.automations, count: appState.rules.filter(\.enabled).count)
                     Label(SidebarItem.activity.title, systemImage: SidebarItem.activity.icon)
                         .tag(SidebarItem.activity)
                 }

@@ -114,6 +114,8 @@ final class AppState {
     var services = PKDInventory.empty
     /// pkd's routes: tunnels out and forwards in, live and recent
     var routes: [PKDRoute] = []
+    /// pkd's automations, in config.toml order
+    var rules: [PKDRule] = []
 
     /// ID of the currently selected port in the detail view
     var selectedPortID: String? = nil
@@ -197,7 +199,7 @@ final class AppState {
         var result: [PortInfo]
 
         switch selectedSidebarItem {
-        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .activity:
+        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .routes, .services, .automations, .activity:
             result = ports
         case .favorites:
             var activePorts = Set<Int>()
@@ -335,6 +337,7 @@ final class AppState {
                         await self?.refreshActivity()
                         await self?.refreshServices()
                         await self?.refreshRoutes()
+                        await self?.refreshRules()
                         await self?.tunnelManager.syncRoutes()
                     }
                 } else {
