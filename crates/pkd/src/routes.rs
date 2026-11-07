@@ -73,6 +73,18 @@ impl RouteManager {
                 spec.kind = self.provider(provider, spec.local_port).await?;
             }
         }
+        // Serve and funnel both take the tailnet's HTTPS port 443: a second
+        // route would replace the first, and stopping either turns 443 off
+        if let Some(other) = self.list().into_iter().find(|r| {
+            r.spec.kind.tool() == "tailscale"
+                && spec.kind.tool() == "tailscale"
+                && is_active(&r.state)
+        }) {
+            return Err(RpcError::invalid_params(format!(
+                "Tailscale already serves :{} ({}); stop it first",
+                other.spec.local_port, other.id
+            )));
+        }
         let tool = spec.kind.tool();
         if which(tool).is_none() {
             return Err(RpcError::new(
@@ -740,7 +752,7 @@ async fn run_tailscale(
     stop_rx: oneshot::Receiver<String>,
 ) {
     let verb = if funnel { "funnel" } else { "serve" };
-    let result = Command::new("tailscale")
+    let result = tailscale()
         .args([verb, "--bg", &port.to_string()])
         .output()
         .await;
@@ -772,7 +784,7 @@ async fn run_tailscale(
     drop(daemon);
 
     let reason = stop_rx.await.unwrap_or_else(|_| "stopped".into());
-    let _ = Command::new("tailscale")
+    let _ = tailscale()
         .args([verb, "--https=443", "off"])
         .output()
         .await;
@@ -783,17 +795,13 @@ async fn run_tailscale(
 }
 
 async fn tailnet_name() -> Option<String> {
-    let out = Command::new("tailscale")
-        .args(["status", "--json"])
-        .output()
-        .await
-        .ok()?;
+    let out = tailscale().args(["status", "--json"]).output().await.ok()?;
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
     let name = v.get("Self")?.get("DNSName")?.as_str()?;
     Some(name.trim_end_matches('.').to_string())
 }
 
-/// Find an executable on PATH
+/// Find an executable on PATH, or where its app installs it
 pub fn which(tool: &str) -> Option<std::path::PathBuf> {
     if tool.contains(['/', '\\']) {
         let path = std::path::PathBuf::from(tool);
@@ -804,11 +812,33 @@ pub fn which(tool: &str) -> Option<std::path::PathBuf> {
     } else {
         &[""]
     };
-    std::env::split_paths(&std::env::var_os("PATH")?).find_map(|dir| {
-        exts.iter()
-            .map(|ext| dir.join(format!("{tool}{ext}")))
-            .find(|p| p.is_file())
-    })
+    std::env::var_os("PATH")
+        .and_then(|paths| {
+            std::env::split_paths(&paths).find_map(|dir| {
+                exts.iter()
+                    .map(|ext| dir.join(format!("{tool}{ext}")))
+                    .find(|p| p.is_file())
+            })
+        })
+        .or_else(|| bundled(tool))
+}
+
+/// The Tailscale app on macOS (App Store or standalone) keeps its CLI in
+/// the bundle and puts nothing on PATH
+fn bundled(tool: &str) -> Option<std::path::PathBuf> {
+    let path = match tool {
+        "tailscale" if cfg!(target_os = "macos") => {
+            "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+        }
+        _ => return None,
+    };
+    let path = std::path::PathBuf::from(path);
+    path.is_file().then_some(path)
+}
+
+/// `tailscale`, wherever it is
+fn tailscale() -> Command {
+    Command::new(which("tailscale").unwrap_or_else(|| "tailscale".into()))
 }
 
 #[cfg(test)]
