@@ -5,14 +5,15 @@
 //! running totals into "bytes since the last scan" per local port. A
 //! connection that opens and closes between two scans is still missed;
 //! catching those needs a kernel hook (eBPF, Network Extension, ETW).
-//! Windows only exposes per-connection bytes to administrators, so there is
-//! no reading there yet.
+//! Windows keeps them too (TCP extended statistics), but turning them on
+//! and reading them needs an administrator: there the privileged helper
+//! reads them and the user's `pkd` asks it.
 
 use std::collections::HashMap;
 use std::process::Command;
 
 /// One TCP connection's running totals, from the local side
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Conn {
     /// Identifies the connection between reads (local and remote address)
     pub key: String,
@@ -87,7 +88,188 @@ pub fn read() -> Option<Vec<Conn>> {
             .success()
             .then(|| parse_ss(&String::from_utf8_lossy(&out.stdout)))
     } else {
+        #[cfg(windows)]
+        return windows::read();
+        #[cfg(not(windows))]
         None
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    //! TCP extended statistics: collection is switched on per connection
+    //! (so a connection counts from the first scan that sees it) and read
+    //! back as DataBytesIn/DataBytesOut. Both calls need an administrator.
+
+    use super::Conn;
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    use windows_sys::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, NO_ERROR};
+    use windows_sys::Win32::NetworkManagement::IpHelper::{
+        GetPerTcp6ConnectionEStats, GetPerTcpConnectionEStats, GetTcp6Table2, GetTcpTable2,
+        MIB_TCP_STATE_ESTAB, MIB_TCP6ROW, MIB_TCP6TABLE2, MIB_TCPROW_LH, MIB_TCPTABLE2,
+        SetPerTcp6ConnectionEStats, SetPerTcpConnectionEStats, TCP_ESTATS_DATA_ROD_v0,
+        TCP_ESTATS_DATA_RW_v0, TcpConnectionEstatsData,
+    };
+
+    const ACCESS_DENIED: u32 = 5;
+
+    /// A table from one of the Get*Table2 calls, grown until it fits
+    fn table(get: impl Fn(*mut u8, *mut u32) -> u32) -> Option<Vec<u8>> {
+        let mut size = 0u32;
+        let mut buf = Vec::new();
+        for _ in 0..4 {
+            match get(buf.as_mut_ptr(), &mut size) {
+                NO_ERROR => return Some(buf),
+                ERROR_INSUFFICIENT_BUFFER => buf = vec![0u8; size as usize + 4096],
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    fn port(raw: u32) -> u16 {
+        u16::from_be(raw as u16)
+    }
+
+    pub fn read() -> Option<Vec<Conn>> {
+        let mut conns = Vec::new();
+        let mut denied = false;
+
+        let v4 = table(|p, n| unsafe { GetTcpTable2(p.cast(), n, 0) })?;
+        if !v4.is_empty() {
+            let t = v4.as_ptr() as *const MIB_TCPTABLE2;
+            let count = unsafe { (*t).dwNumEntries } as usize;
+            let rows = unsafe { std::slice::from_raw_parts((*t).table.as_ptr(), count) };
+            for r in rows
+                .iter()
+                .filter(|r| r.dwState == MIB_TCP_STATE_ESTAB as u32)
+            {
+                let row = MIB_TCPROW_LH {
+                    Anonymous: unsafe { std::mem::zeroed() },
+                    dwLocalAddr: r.dwLocalAddr,
+                    dwLocalPort: r.dwLocalPort,
+                    dwRemoteAddr: r.dwRemoteAddr,
+                    dwRemotePort: r.dwRemotePort,
+                };
+                let mut row = row;
+                row.Anonymous.dwState = r.dwState;
+                let rw = TCP_ESTATS_DATA_RW_v0 {
+                    EnableCollection: true,
+                };
+                let set = unsafe {
+                    SetPerTcpConnectionEStats(
+                        &row,
+                        TcpConnectionEstatsData,
+                        (&rw as *const TCP_ESTATS_DATA_RW_v0).cast(),
+                        0,
+                        size_of::<TCP_ESTATS_DATA_RW_v0>() as u32,
+                        0,
+                    )
+                };
+                if set == ACCESS_DENIED {
+                    denied = true;
+                    break;
+                }
+                let mut rod: TCP_ESTATS_DATA_ROD_v0 = unsafe { std::mem::zeroed() };
+                let got = unsafe {
+                    GetPerTcpConnectionEStats(
+                        &row,
+                        TcpConnectionEstatsData,
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                        (&mut rod as *mut TCP_ESTATS_DATA_ROD_v0).cast(),
+                        0,
+                        size_of::<TCP_ESTATS_DATA_ROD_v0>() as u32,
+                    )
+                };
+                if got != NO_ERROR {
+                    continue;
+                }
+                let local = Ipv4Addr::from(u32::from_be(r.dwLocalAddr));
+                let remote = Ipv4Addr::from(u32::from_be(r.dwRemoteAddr));
+                conns.push(Conn {
+                    key: format!(
+                        "{local}:{} {remote}:{}",
+                        port(r.dwLocalPort),
+                        port(r.dwRemotePort)
+                    ),
+                    local_port: port(r.dwLocalPort),
+                    bytes_in: rod.DataBytesIn,
+                    bytes_out: rod.DataBytesOut,
+                });
+            }
+        }
+        if denied {
+            return None;
+        }
+
+        if let Some(v6) = table(|p, n| unsafe { GetTcp6Table2(p.cast(), n, 0) })
+            && !v6.is_empty()
+        {
+            let t = v6.as_ptr() as *const MIB_TCP6TABLE2;
+            let count = unsafe { (*t).dwNumEntries } as usize;
+            let rows = unsafe { std::slice::from_raw_parts((*t).table.as_ptr(), count) };
+            for r in rows.iter().filter(|r| r.State == MIB_TCP_STATE_ESTAB) {
+                let row = MIB_TCP6ROW {
+                    State: r.State,
+                    LocalAddr: r.LocalAddr,
+                    dwLocalScopeId: r.dwLocalScopeId,
+                    dwLocalPort: r.dwLocalPort,
+                    RemoteAddr: r.RemoteAddr,
+                    dwRemoteScopeId: r.dwRemoteScopeId,
+                    dwRemotePort: r.dwRemotePort,
+                };
+                let rw = TCP_ESTATS_DATA_RW_v0 {
+                    EnableCollection: true,
+                };
+                unsafe {
+                    SetPerTcp6ConnectionEStats(
+                        &row,
+                        TcpConnectionEstatsData,
+                        (&rw as *const TCP_ESTATS_DATA_RW_v0).cast(),
+                        0,
+                        size_of::<TCP_ESTATS_DATA_RW_v0>() as u32,
+                        0,
+                    )
+                };
+                let mut rod: TCP_ESTATS_DATA_ROD_v0 = unsafe { std::mem::zeroed() };
+                let got = unsafe {
+                    GetPerTcp6ConnectionEStats(
+                        &row,
+                        TcpConnectionEstatsData,
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                        std::ptr::null_mut(),
+                        0,
+                        0,
+                        (&mut rod as *mut TCP_ESTATS_DATA_ROD_v0).cast(),
+                        0,
+                        size_of::<TCP_ESTATS_DATA_ROD_v0>() as u32,
+                    )
+                };
+                if got != NO_ERROR {
+                    continue;
+                }
+                let local = Ipv6Addr::from(unsafe { r.LocalAddr.u.Byte });
+                let remote = Ipv6Addr::from(unsafe { r.RemoteAddr.u.Byte });
+                conns.push(Conn {
+                    key: format!(
+                        "[{local}]:{} [{remote}]:{}",
+                        port(r.dwLocalPort),
+                        port(r.dwRemotePort)
+                    ),
+                    local_port: port(r.dwLocalPort),
+                    bytes_in: rod.DataBytesIn,
+                    bytes_out: rod.DataBytesOut,
+                });
+            }
+        }
+        Some(conns)
     }
 }
 

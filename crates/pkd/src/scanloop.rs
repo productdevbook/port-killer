@@ -65,7 +65,12 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
         }
         let inventory = inventory::build(&snapshot, &containers, &mut state.projects);
         let ports: Vec<u16> = snapshot.listeners.iter().map(|l| l.port).collect();
-        let bytes = traffic::read()
+        // Windows counts bytes only for administrators: ask the helper
+        #[cfg(windows)]
+        let conns = traffic::read().or_else(crate::helper::ask_traffic);
+        #[cfg(not(windows))]
+        let conns = traffic::read();
+        let bytes = conns
             .map(|conns| state.traffic.update(&conns, &ports))
             .unwrap_or_default();
         anyhow::Ok((snapshot, inventory, bytes))

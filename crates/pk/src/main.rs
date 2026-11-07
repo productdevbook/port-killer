@@ -4,7 +4,6 @@
 //! and `pk free` still work by scanning in-process.
 
 mod fmt;
-#[cfg(unix)]
 mod helper;
 mod local;
 mod migrate;
@@ -185,20 +184,19 @@ enum Command {
         #[command(subcommand)]
         action: DaemonAction,
     },
-    /// The privileged helper that names root's and other users' sockets
-    /// (macOS, Linux; install and uninstall need sudo)
-    #[cfg(unix)]
+    /// The privileged helper: names root's and other users' sockets on
+    /// macOS and Linux (install with sudo), counts bytes per port on
+    /// Windows (install from an administrator terminal)
     Helper {
         #[command(subcommand)]
         action: HelperAction,
     },
 }
 
-#[cfg(unix)]
 #[derive(Subcommand)]
 enum HelperAction {
     Status,
-    /// Install as a system service (systemd, launchd) and start it
+    /// Install as a system service (systemd, launchd, Task Scheduler) and start it
     Install,
     Uninstall,
 }
@@ -389,12 +387,10 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Daemon { action } => daemon_cmd(action, json).await,
-        #[cfg(unix)]
         Command::Helper { action } => helper_cmd(action, json),
     }
 }
 
-#[cfg(unix)]
 fn helper_cmd(action: HelperAction, json: bool) -> Result<()> {
     match action {
         HelperAction::Status => {
@@ -424,7 +420,7 @@ fn helper_cmd(action: HelperAction, json: bool) -> Result<()> {
             helper::install(&exe)?;
             for _ in 0..50 {
                 if helper::answers() {
-                    println!("helper installed and running; pkd now sees every listener's owner");
+                    println!("helper installed and running; {}", helper::GIVES);
                     return Ok(());
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));

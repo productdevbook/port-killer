@@ -1084,6 +1084,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "windows-sys",
 ]
 
 [[package]]
@@ -1131,6 +1132,7 @@ dependencies = [
  "sysinfo",
  "thiserror 2.0.21",
  "tracing",
+ "windows-sys",
 ]
 
 [[package]]
