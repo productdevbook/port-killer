@@ -9,6 +9,7 @@
 //! - [`inventory`]: services grouped by project ("services, not ports")
 //! - [`events`]: what changed between two scans
 //! - [`kill`]: graceful, force and tree kills
+//! - [`traffic`]: bytes in and out per listening port
 
 pub mod docker;
 pub mod events;
@@ -17,6 +18,7 @@ pub mod kill;
 pub mod models;
 pub mod project;
 pub mod scan;
+pub mod traffic;
 
 pub use events::{Actor, Debouncer, Event, EventKind};
 pub use inventory::Inventory;

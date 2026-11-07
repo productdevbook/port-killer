@@ -21,6 +21,7 @@ pub struct Paths {
 pub struct ScanState {
     pub scanner: Scanner,
     pub projects: ProjectDetector,
+    pub traffic: portkiller_core::traffic::Meter,
 }
 
 pub struct Daemon {
@@ -73,6 +74,7 @@ impl Daemon {
             scan: Mutex::new(ScanState {
                 scanner: Scanner::new(options).expect("process table"),
                 projects: ProjectDetector::new(),
+                traffic: Default::default(),
             }),
             store: Mutex::new(store),
             routes: RouteManager::new(weak.clone()),

@@ -44,6 +44,9 @@ const SCHEMA: &[&str] = &[
         expires_at INTEGER,
         pid        INTEGER
     );",
+    // v3
+    "ALTER TABLE samples ADD COLUMN bytes_in  INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE samples ADD COLUMN bytes_out INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// A route that was running when `pkd` last went away
@@ -217,7 +220,8 @@ impl Store {
         let tx = self.conn.transaction()?;
         {
             let mut stmt = tx.prepare_cached(
-                "INSERT INTO samples (at, port, pid, cpu, rss, conns) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO samples (at, port, pid, cpu, rss, conns, bytes_in, bytes_out)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             for s in samples {
                 stmt.execute(params![
@@ -226,7 +230,9 @@ impl Store {
                     s.pid,
                     f64::from(s.cpu_percent),
                     s.rss_bytes as i64,
-                    s.connections
+                    s.connections,
+                    s.bytes_in as i64,
+                    s.bytes_out as i64
                 ])?;
             }
         }
@@ -236,14 +242,15 @@ impl Store {
     /// Raw samples for a port in `[since, until]`, oldest first
     pub fn samples(&self, port: u16, since: u64, until: u64) -> Result<Vec<Sample>, Error> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT at, port, pid, cpu, rss, conns FROM samples
+            "SELECT at, port, pid, cpu, rss, conns, bytes_in, bytes_out FROM samples
              WHERE port = ?1 AND at BETWEEN ?2 AND ?3 ORDER BY at",
         )?;
         let rows = stmt.query_map(params![port, since as i64, until as i64], read_sample)?;
         rows.collect()
     }
 
-    /// Samples averaged into fixed-width buckets, for charts over long ranges
+    /// Samples averaged into fixed-width buckets, for charts over long ranges;
+    /// bytes are summed, so a bucket holds everything that went through it
     pub fn history(
         &self,
         port: u16,
@@ -254,7 +261,7 @@ impl Store {
         let bucket = bucket_ms.max(1) as i64;
         let mut stmt = self.conn.prepare_cached(
             "SELECT (at / ?4) * ?4 AS b, port, MAX(pid), AVG(cpu), CAST(AVG(rss) AS INTEGER),
-                    CAST(ROUND(AVG(conns)) AS INTEGER)
+                    CAST(ROUND(AVG(conns)) AS INTEGER), SUM(bytes_in), SUM(bytes_out)
              FROM samples WHERE port = ?1 AND at BETWEEN ?2 AND ?3
              GROUP BY b ORDER BY b",
         )?;
@@ -295,6 +302,8 @@ fn read_sample(r: &rusqlite::Row<'_>) -> rusqlite::Result<Sample> {
         cpu_percent: r.get::<_, f64>(3)? as f32,
         rss_bytes: r.get::<_, i64>(4)? as u64,
         connections: r.get(5)?,
+        bytes_in: r.get::<_, i64>(6)? as u64,
+        bytes_out: r.get::<_, i64>(7)? as u64,
     })
 }
 
@@ -332,6 +341,8 @@ mod tests {
             cpu_percent: cpu,
             rss_bytes: 1_000,
             connections: 3,
+            bytes_in: 100,
+            bytes_out: 400,
         }
     }
 
@@ -416,6 +427,8 @@ mod tests {
         assert_eq!(buckets.len(), 2);
         assert_eq!(buckets[0].at, 1_000);
         assert_eq!(buckets[0].cpu_percent, 15.0);
+        // Bytes add up across a bucket instead of averaging
+        assert_eq!((buckets[0].bytes_in, buckets[0].bytes_out), (200, 800));
         assert_eq!(store.first_seen(3000).unwrap(), Some(1_000));
 
         assert_eq!(store.prune(1_600).unwrap(), 3);

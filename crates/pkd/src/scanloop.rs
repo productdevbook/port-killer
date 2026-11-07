@@ -7,8 +7,10 @@
 
 use crate::daemon::Daemon;
 use crate::rules;
+use portkiller_core::traffic::{self, Bytes};
 use portkiller_core::{Event, EventKind, Inventory, Snapshot, docker, events, inventory, now_ms};
 use portkiller_proto::{Sample, methods::notify};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -44,7 +46,7 @@ pub async fn run(daemon: Arc<Daemon>) {
 pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
     let use_docker = daemon.config.read().await.scan.docker;
     let worker = daemon.clone();
-    let (snapshot, inventory) = tokio::task::spawn_blocking(move || {
+    let (snapshot, inventory, bytes) = tokio::task::spawn_blocking(move || {
         let containers = if use_docker {
             docker::containers()
         } else {
@@ -62,7 +64,11 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
             }
         }
         let inventory = inventory::build(&snapshot, &containers, &mut state.projects);
-        anyhow::Ok((snapshot, inventory))
+        let ports: Vec<u16> = snapshot.listeners.iter().map(|l| l.port).collect();
+        let bytes = traffic::read()
+            .map(|conns| state.traffic.update(&conns, &ports))
+            .unwrap_or_default();
+        anyhow::Ok((snapshot, inventory, bytes))
     })
     .await??;
 
@@ -85,7 +91,7 @@ pub async fn scan_once(daemon: &Arc<Daemon>) -> anyhow::Result<usize> {
     let changes = drop_helper_ports(daemon, changes);
     let recorded: Vec<Event> = changes.into_iter().map(|e| daemon.record(e)).collect();
 
-    store_samples(daemon, &snapshot, &inventory);
+    store_samples(daemon, &snapshot, &inventory, &bytes);
     daemon.publish(notify::INVENTORY, &inventory);
     rules::on_events(daemon, &recorded).await;
     Ok(recorded.len())
@@ -142,7 +148,12 @@ fn attribute(mut events: Vec<Event>, before: &Inventory, now: &Inventory) -> Vec
 
 /// One sample per listening port, using the service's totals so a port served
 /// by a process tree reports the whole tree
-fn store_samples(daemon: &Daemon, snapshot: &Snapshot, inventory: &Inventory) {
+fn store_samples(
+    daemon: &Daemon,
+    snapshot: &Snapshot,
+    inventory: &Inventory,
+    bytes: &HashMap<u16, Bytes>,
+) {
     let mut ports: Vec<u16> = snapshot.listeners.iter().map(|l| l.port).collect();
     ports.sort_unstable();
     ports.dedup();
@@ -150,6 +161,10 @@ fn store_samples(daemon: &Daemon, snapshot: &Snapshot, inventory: &Inventory) {
     let samples: Vec<Sample> = ports
         .into_iter()
         .filter_map(|port| {
+            let Bytes {
+                bytes_in,
+                bytes_out,
+            } = bytes.get(&port).copied().unwrap_or_default();
             if let Some(s) = inventory.service_on_port(port) {
                 if s.pid.is_some() {
                     return Some(Sample {
@@ -163,6 +178,8 @@ fn store_samples(daemon: &Daemon, snapshot: &Snapshot, inventory: &Inventory) {
                             .map(|l| l.connections)
                             .max()
                             .unwrap_or(0),
+                        bytes_in,
+                        bytes_out,
                     });
                 }
             }
@@ -175,6 +192,8 @@ fn store_samples(daemon: &Daemon, snapshot: &Snapshot, inventory: &Inventory) {
                 cpu_percent: process.map(|p| p.cpu_percent).unwrap_or(0.0),
                 rss_bytes: process.map(|p| p.rss_bytes).unwrap_or(0),
                 connections: listener.connections,
+                bytes_in,
+                bytes_out,
             })
         })
         .collect();

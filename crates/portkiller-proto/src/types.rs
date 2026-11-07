@@ -117,6 +117,12 @@ pub struct Sample {
     pub cpu_percent: f32,
     pub rss_bytes: u64,
     pub connections: u32,
+    /// Bytes received on the port since the previous sample (summed per
+    /// bucket in history); 0 where the OS gives no per-connection counters
+    #[serde(default)]
+    pub bytes_in: u64,
+    #[serde(default)]
+    pub bytes_out: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
