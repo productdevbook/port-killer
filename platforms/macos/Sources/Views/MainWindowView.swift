@@ -8,6 +8,9 @@ struct MainWindowView: View {
     @State private var showKillAllConfirmation = false
     @State private var showPalette = false
     @Default(.showInspector) private var showInspector
+    @State private var window: NSWindow?
+    /// The window's width before and after the inspector last widened it
+    @State private var inspectorGrowth: (before: CGFloat, after: CGFloat)?
 
     /// The ports Kill All acts on: the visible list, running ones only
     private var killAllTargets: [PortInfo] {
@@ -26,10 +29,15 @@ struct MainWindowView: View {
                 .navigationSplitViewColumnWidth(min: 300, ideal: 400, max: .infinity)
                 .inspector(isPresented: inspectorBinding) {
                     detailView
-                        .inspectorColumnWidth(min: 400, ideal: 500, max: 600)
+                        .inspectorColumnWidth(min: 320, ideal: 400, max: 600)
                 }
         }
         .navigationSplitViewStyle(.balanced)
+        .frame(minWidth: UIConstants.MainWindow.minWidth, minHeight: UIConstants.MainWindow.minHeight)
+        .background(WindowReader(window: $window))
+        .onChange(of: inspectorBinding.wrappedValue) { _, shown in
+            inspectorChanged(shown: shown)
+        }
         .toolbar {
             toolbarContent
         }
@@ -87,6 +95,28 @@ struct MainWindowView: View {
                 if hasInspector { showInspector = newValue }
             }
         )
+    }
+
+    /// The sidebar opens inside the window, but SwiftUI widens the window
+    /// for the inspector when it doesn't fit; give that width back when the
+    /// inspector closes, unless the user has resized the window since
+    private func inspectorChanged(shown: Bool) {
+        guard let window else { return }
+        if shown {
+            let before = window.frame.width
+            inspectorGrowth = nil
+            // The widening is animated; read the width once it settled
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                let after = window.frame.width
+                if after > before + 1 { inspectorGrowth = (before, after) }
+            }
+        } else if let growth = inspectorGrowth {
+            inspectorGrowth = nil
+            guard abs(window.frame.width - growth.after) < 1 else { return }
+            var frame = window.frame
+            frame.size.width = growth.before
+            window.setFrame(frame, display: true, animate: true)
+        }
     }
 
     @ViewBuilder
@@ -236,6 +266,23 @@ struct MainWindowView: View {
             .keyboardShortcut("i", modifiers: [.command, .option])
             .disabled(!hasInspector)
             .help("Toggle Inspector (Opt+Cmd+I)")
+        }
+    }
+}
+
+/// Hands the hosting NSWindow to SwiftUI
+private struct WindowReader: NSViewRepresentable {
+    @Binding var window: NSWindow?
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { window = view.window }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if nsView.window !== window {
+            DispatchQueue.main.async { window = nsView.window }
         }
     }
 }

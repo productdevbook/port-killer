@@ -108,7 +108,7 @@ struct PortKillerApp: App {
                 }
         }
         .windowStyle(.automatic)
-        .defaultSize(width: 1000, height: 600)
+        .defaultSize(width: 1200, height: 750)
         .commands {
             CommandGroup(replacing: .newItem) {} // Disable Cmd+N
 
