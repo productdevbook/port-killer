@@ -15,7 +15,14 @@ struct MenuBarActions: View {
     @Binding var confirmingKillAll: Bool
     @Binding var useTreeView: Bool
     @Bindable var state: AppState
+    /// What the list shows (search and system-process filter applied):
+    /// Kill All acts on exactly these
+    let visiblePorts: [PortInfo]
     let openWindow: OpenWindowAction
+
+    private var killAllTargets: [PortInfo] {
+        visiblePorts.filter { $0.isActive && $0.pid > 0 }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,11 +40,12 @@ struct MenuBarActions: View {
 
             if confirmingKillAll {
                 HStack {
-                    Text("Kill all \(state.ports.count) processes?")
+                    Text("Kill all \(killAllTargets.count) processes?")
                         .font(.callout)
                     Spacer()
                     Button("Kill") {
-                        Task { await state.killAll() }
+                        let targets = killAllTargets
+                        Task { await state.killAll(targets) }
                         confirmingKillAll = false
                     }
                     .buttonStyle(.borderedProminent)
@@ -53,7 +61,7 @@ struct MenuBarActions: View {
                 MenuItemButton(title: "Kill All", icon: "xmark.circle", shortcut: "K", isDestructive: true) {
                     confirmingKillAll = true
                 }
-                .disabled(state.ports.isEmpty)
+                .disabled(killAllTargets.isEmpty)
             }
 
             Divider()
@@ -118,6 +126,7 @@ struct MenuItemButton: View {
             .foregroundStyle(isHovered ? .white : .primary)
         }
         .buttonStyle(.plain)
+        .modifier(CommandKey(shortcut))
         .onHover { hovering in
             isHovered = hovering
         }
@@ -143,6 +152,23 @@ private func bringMainWindowToFront() {
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             return
+        }
+    }
+}
+
+/// ⌘-key for a menu item: the label always showed one, now the key works
+private struct CommandKey: ViewModifier {
+    let key: Character?
+
+    init(_ shortcut: String?) {
+        key = shortcut.flatMap { $0.count == 1 ? $0.lowercased().first : nil }
+    }
+
+    func body(content: Content) -> some View {
+        if let key {
+            content.keyboardShortcut(KeyEquivalent(key), modifiers: .command)
+        } else {
+            content
         }
     }
 }

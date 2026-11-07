@@ -140,6 +140,7 @@ struct MenuBarView: View {
                 confirmingKillAll: $confirmingKillAll,
                 useTreeView: $useTreeView,
                 state: state,
+                visiblePorts: filteredPorts,
                 openWindow: openWindow
             )
         }

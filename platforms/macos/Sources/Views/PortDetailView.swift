@@ -50,7 +50,7 @@ struct PortDetailView: View {
             }
             Button("Force Kill (SIGKILL)", role: .destructive) {
                 Task {
-                    await appState.killPort(port)
+                    await appState.killPort(port, force: true)
                 }
             }
             Button("Deep Kill (+ Connections)", role: .destructive) {

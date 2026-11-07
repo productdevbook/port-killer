@@ -8,6 +8,11 @@ struct MainWindowView: View {
     @State private var showKillAllConfirmation = false
     @Default(.showInspector) private var showInspector
 
+    /// The ports Kill All acts on: the visible list, running ones only
+    private var killAllTargets: [PortInfo] {
+        appState.filteredPorts.filter { $0.isActive && $0.pid > 0 }
+    }
+
     var body: some View {
         @Bindable var state = appState
 
@@ -36,14 +41,14 @@ struct MainWindowView: View {
             "Kill All Processes",
             isPresented: $showKillAllConfirmation
         ) {
-            Button("Kill All (\(appState.filteredPorts.count) processes)", role: .destructive) {
+            Button("Kill All (\(killAllTargets.count) processes)", role: .destructive) {
                 Task {
-                    await appState.killAll()
+                    await appState.killAll(killAllTargets)
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Are you sure you want to kill all \(appState.filteredPorts.count) processes? This action cannot be undone.")
+            Text("Are you sure you want to kill all \(killAllTargets.count) processes? This action cannot be undone.")
         }
         .onKeyPress(.delete) {
             if let port = appState.selectedPort {

@@ -64,12 +64,16 @@ extension AppState {
         return true
     }
 
-    /// Kills the process using the specified port.
+    /// Kills the process using the specified port: gracefully (SIGTERM, then
+    /// SIGKILL after a grace period) or, with `force`, SIGKILL right away.
     /// pid 0 would signal the whole process group (kill(0, …)), so guard
     /// against inactive placeholders ever reaching the syscall.
-    func killPort(_ port: PortInfo) async {
+    func killPort(_ port: PortInfo, force: Bool = false) async {
         guard port.isActive, port.pid > 0 else { return }
-        if await scanner.killProcessGracefully(pid: port.pid) {
+        let killed = force
+            ? await scanner.killProcess(pid: port.pid, force: true)
+            : await scanner.killProcessGracefully(pid: port.pid)
+        if killed {
             ports.removeAll { $0.id == port.id }
             await refresh()
         }
@@ -92,12 +96,14 @@ extension AppState {
         await refresh()
     }
 
-    /// Kills all processes currently using ports.
-    func killAll() async {
-        for port in ports {
+    /// Kills the given ports' processes: what the user sees (filters and
+    /// search applied), never everything behind their back. Each process
+    /// once, and never inactive placeholders.
+    func killAll(_ targets: [PortInfo]) async {
+        var seen = Set<Int>()
+        for port in targets where port.isActive && port.pid > 0 && seen.insert(port.pid).inserted {
             _ = await scanner.killProcessGracefully(pid: port.pid)
         }
-        ports.removeAll()
         await refresh()
     }
 }
