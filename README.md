@@ -12,62 +12,136 @@
 </p>
 
 <p align="center">
-A powerful cross-platform port management tool for developers.<br>
-Monitor ports, manage Kubernetes port forwards, integrate Cloudflare Tunnels, and kill processes with one click.
+See what is running on your ports, stop it, and share it.<br>
+A small daemon, a CLI and native apps for macOS, Windows and Linux.
 </p>
 
-### macOS
+> **v4 is in alpha.** This branch replaces the three separate v3 apps with one
+> Rust daemon (`pkd`) and CLI (`pk`) that every app talks to. The CLI is usable
+> today; the apps still run on v3 while they move over.
+
+## Install
+
+**Homebrew** (macOS, Linux):
+
+```bash
+brew install productdevbook/tap/pk
+pk daemon install        # start pkd at login
+```
+
+**Release archives** (macOS, Linux, Windows; arm64 and x86_64): download
+`pk-<version>-<target>` from [Releases](https://github.com/productdevbook/port-killer/releases?q=pk-v),
+put `pk` and `pkd` on your `PATH`, run `pk daemon install`. Shell completions
+are in `completions/`, or print them with `pk completions <shell>`.
+
+**From source:**
+
+```bash
+cargo install --locked --git https://github.com/productdevbook/port-killer pk pkd
+```
+
+`pk daemon install` registers a launchd agent on macOS, a systemd user unit on
+Linux and a Task Scheduler logon task on Windows. Nothing needs root. Listing
+and killing work without the daemon; history, automations and routes need it.
+
+## Use
+
+```console
+$ pk
+my-app  ~/code/my-app · main
+PORT   SERVICE         RUNTIME             UP     MEM       CPU   CONNS
+:3000  web — pnpm dev  node                2h 5m  412.0 MB  0.4%  3
+:5432  my-app-db-1     docker postgres:17  2h 6m  88.1 MB   0.0%  1
+
+$ pk kill :3000              # the service and its children
+$ pk free 3000 -- pnpm dev   # clear the port, then start on it
+$ pk stop my-app             # every service in a project
+```
+
+Rows are services, not ports: `pnpm dev` with its esbuild worker is one row,
+and a container owns its ports instead of `com.docker.backend`.
+
+| Command | |
+|---|---|
+| `pk`, `pk ls [--all]` | Services by project; every listening port |
+| `pk kill`, `pk free`, `pk stop` | Stop by port, `pid:<n>`, `svc:<id>` or project |
+| `pk ui` | Full-screen live view: services, ports, routes, activity |
+| `pk events [-f]` | Activity log: what started, stopped, clashed, was killed |
+| `pk history 3000 --since 6h` | CPU, memory and connections of a port over time |
+| `pk compare 3000 3001 --for 2m` | Two running ports side by side while you load them |
+| `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel`) |
+| `pk forward svc/api 8080:80` | Kubernetes service on localhost, reconnecting |
+| `pk routes`, `pk unexpose <id>` | Tunnels and forwards; they survive a daemon restart |
+| `pk machines`, `pk --host box …` | Other computers over SSH, macOS, Linux or Windows |
+| `pk migrate` | Bring over v3 favorites, watched ports and auto-kill rules |
+
+Every command takes `--json`.
+
+## Configure
+
+One file for the daemon, the CLI and the apps: `config.toml` in
+`~/.config/portkiller` (macOS, Linux; `$XDG_CONFIG_HOME` is honoured) or
+`%APPDATA%\PortKiller` (Windows). `pk daemon status` prints the exact path.
+
+Automations are *when / if / then* rules:
+
+```toml
+favorites = [3000, 5432]
+
+[[rules]]
+id = "idle-storybook"
+name = "Stop idle storybook"
+when = { on = "every", minutes = 10 }
+if = [
+  { type = "process", contains = "storybook" },
+  { type = "idle_for", minutes = 30 },
+]
+then = [{ do = "kill" }, { do = "notify" }]
+
+[[rules]]
+id = "api-down"
+name = "Tell CI when :8080 goes away"
+when = { on = "closed" }
+if = [{ type = "port", from = 8080, to = 8080 }]
+then = [{ do = "webhook", url = "https://example.com/hook" }]
+
+[[machines]]
+name = "build box"
+ssh = "me@buildbox"   # key auth; the remote needs pk on its PATH
+```
+
+Triggers: `opened`, `closed`, `every`. Conditions: `port`, `process` (substring
+or `*` glob), `project`, `runtime`, `uptime_over`, `idle_for`, `memory_over`.
+Actions: `kill`, `notify`, `webhook`, `exec` (with `PK_PORT`, `PK_PID`,
+`PK_EVENT` set), `stop_routes`.
+
+## The apps
+
+The v3 apps are still what the releases ship:
+
+- **macOS:** `brew install --cask productdevbook/tap/portkiller`, or the `.dmg` from [Releases](https://github.com/productdevbook/port-killer/releases)
+- **Windows:** the `.zip` from [Releases](https://github.com/productdevbook/port-killer/releases)
 
 <p align="center">
   <img src=".github/assets/macos.png" alt="PortKiller macOS" width="800">
 </p>
 
-### Windows
+## How it fits together
 
-<p align="center">
-  <img src=".github/assets/windows.jpeg" alt="PortKiller Windows" width="800">
-</p>
+`pkd` scans, keeps a week of history in SQLite, runs automations and
+supervises tunnels and forwards. `pk` and the apps are clients speaking
+JSON-RPC over a local socket (a named pipe on Windows). See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Installation
-
-### macOS
-
-**Homebrew:**
-```bash
-brew install --cask productdevbook/tap/portkiller
 ```
-
-**Manual:** Download `.dmg` from [GitHub Releases](https://github.com/productdevbook/port-killer/releases).
-
-### Windows
-
-Download `.zip` from [GitHub Releases](https://github.com/productdevbook/port-killer/releases) and extract.
-
-## Features
-
-### Port Management
-- 🔍 Auto-discovers all listening TCP ports
-- ⚡ One-click process termination (graceful + force kill)
-- 🔄 Auto-refresh with configurable interval
-- 🔎 Search and filter by port number or process name
-- ⭐ Favorites for quick access to important ports
-- 👁️ Watched ports with notifications
-- 📂 Smart categorization (Web Server, Database, Development, System)
-
-### Kubernetes Port Forwarding
-- 🔗 Create and manage kubectl port-forward sessions
-- 🔌 Auto-reconnect on connection loss
-- 📝 Connection logs and status monitoring
-- 🔔 Notifications on connect/disconnect
-
-### Cloudflare Tunnels
-- ☁️ View and manage active Cloudflare Tunnel connections
-- 🌐 Quick access to tunnel status
-
-### Cross-Platform
-- 📍 Menu bar integration (macOS)
-- 🖥️ System tray app (Windows)
-- 🎨 Native UI for each platform
+crates/
+  portkiller-core   scanning, services, projects, kill
+  portkiller-proto  the wire protocol and config types
+  portkiller-store  SQLite history and activity log
+  pkd               the daemon
+  pk                the CLI
+platforms/          the apps (macOS, Windows, Linux)
+```
 
 ## Contributing
 
