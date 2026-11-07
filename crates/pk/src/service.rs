@@ -32,6 +32,11 @@ pub fn is_installed() -> bool {
 
 pub fn install(pkd: &Path, log: &Path) -> Result<()> {
     let pkd = pkd.canonicalize().unwrap_or_else(|_| pkd.to_path_buf());
+    // canonicalize gives `\\?\C:\…` on Windows; Task Scheduler shows it as is
+    let pkd = match pkd.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) if !plain.starts_with("UNC") => PathBuf::from(plain),
+        _ => pkd,
+    };
     platform::install(&pkd, log)
 }
 

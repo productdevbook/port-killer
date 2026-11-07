@@ -1326,7 +1326,9 @@ async fn daemon_cmd(action: DaemonAction, json: bool) -> Result<()> {
             let log_dir = portkiller_proto::endpoint::state_dir();
             std::fs::create_dir_all(&log_dir)?;
             service::install(&exe, &log_dir.join("pkd.log"))?;
-            for _ in 0..50 {
+            // A logon task plus `--supervise` and the first scan can take a
+            // while on Windows
+            for _ in 0..150 {
                 tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 if try_daemon().await?.is_some() {
                     println!("pkd installed as a {} and running", service::describe());
