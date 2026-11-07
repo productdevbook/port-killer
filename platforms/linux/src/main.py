@@ -35,6 +35,10 @@ def main():
         except Exception as e:
             print(f"Warning: Could not set default window icon: {e}")
 
+    # Start the bundled pkd unless one already runs
+    from . import pkd
+    pkd.ensure_running()
+
     # Import and start the tray app
     from .ui.tray import PortKillerTrayApp
     app = PortKillerTrayApp()

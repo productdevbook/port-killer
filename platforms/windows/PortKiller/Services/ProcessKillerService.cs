@@ -12,12 +12,36 @@ namespace PortKiller.Services;
 [SupportedOSPlatform("windows")]
 public class ProcessKillerService
 {
+    private readonly PkdClient _pkd;
+
+    public ProcessKillerService(PkdClient pkd) => _pkd = pkd;
+
+    /// <summary>
+    /// Kill through pkd (logged in its activity, children included). Null when
+    /// pkd isn't running; an error answer counts as a failed kill.
+    /// </summary>
+    private async Task<bool?> ViaDaemonAsync(int pid, bool force)
+    {
+        try
+        {
+            return (await _pkd.KillAsync(pid, force))?.Succeeded;
+        }
+        catch (PkdException e)
+        {
+            Debug.WriteLine($"pkd could not kill {pid}: {e.Message}");
+            return false;
+        }
+    }
+
     /// <summary>
     /// Kills a process by PID.
     /// Windows doesn't have SIGTERM equivalent, so this terminates immediately.
     /// </summary>
     public async Task<bool> KillProcessAsync(int pid, bool force = false)
     {
+        if (await ViaDaemonAsync(pid, force) is { } done)
+            return done;
+
         return await Task.Run(() =>
         {
             try
@@ -62,6 +86,9 @@ public class ProcessKillerService
     /// </summary>
     public async Task<bool> KillProcessGracefullyAsync(int pid)
     {
+        if (await ViaDaemonAsync(pid, force: false) is { } done)
+            return done;
+
         try
         {
             using var process = Process.GetProcessById(pid);
@@ -103,7 +130,7 @@ public class ProcessKillerService
     /// </summary>
     public async Task<int> KillProcessesOnPortAsync(int port)
     {
-        var scanner = new PortScannerService();
+        var scanner = new PortScannerService(_pkd);
         var ports = await scanner.ScanPortsAsync();
         var processesOnPort = ports.Where(p => p.Port == port && p.IsActive).ToList();
 

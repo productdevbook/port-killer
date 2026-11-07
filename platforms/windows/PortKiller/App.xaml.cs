@@ -25,11 +25,17 @@ public partial class App : Application
         var services = new ServiceCollection();
         ConfigureServices(services);
         Services = services.BuildServiceProvider();
+
+        // Start the bundled pkd unless one already runs (or remove it, if turned off)
+        _ = DaemonAgent.ApplyAsync(
+            Services.GetRequiredService<SettingsService>().GetRunDaemon(),
+            Services.GetRequiredService<PkdClient>());
     }
 
     private void ConfigureServices(IServiceCollection services)
     {
         // Services
+        services.AddSingleton<PkdClient>();
         services.AddSingleton<PortScannerService>();
         services.AddSingleton<ProcessKillerService>();
         services.AddSingleton<SettingsService>();

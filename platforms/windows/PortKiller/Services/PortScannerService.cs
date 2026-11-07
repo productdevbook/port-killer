@@ -18,6 +18,10 @@ namespace PortKiller.Services;
 [SupportedOSPlatform("windows")]
 public class PortScannerService
 {
+    private readonly PkdClient _pkd;
+
+    public PortScannerService(PkdClient pkd) => _pkd = pkd;
+
     // Win32 API imports for TCP table
     [DllImport("iphlpapi.dll", SetLastError = true)]
     private static extern uint GetExtendedTcpTable(
@@ -104,6 +108,10 @@ public class PortScannerService
     /// </summary>
     public async Task<List<PortInfo>> ScanPortsAsync()
     {
+        // pkd's inventory when it runs, so the app and `pk` agree
+        if (await _pkd.ListPortsAsync() is { } fromDaemon)
+            return fromDaemon;
+
         return await Task.Run(() =>
         {
             try

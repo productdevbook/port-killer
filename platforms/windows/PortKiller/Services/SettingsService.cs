@@ -34,6 +34,8 @@ public class SettingsService
         public int RefreshInterval { get; set; } = 5;
         public bool AutoStart { get; set; }
         public bool ShowNotifications { get; set; } = true;
+        /// <summary>Run the bundled pkd at logon</summary>
+        public bool RunDaemon { get; set; } = true;
         public string CloudflaredProtocol { get; set; } = "http2";
     }
 
@@ -121,6 +123,13 @@ public class SettingsService
         var data = LoadSettingsData();
         data.AutoStart = autoStart;
         SaveSettingsData(data);
+    }
+
+    // Background daemon
+    public bool GetRunDaemon()
+    {
+        var data = LoadSettingsData();
+        return data.RunDaemon;
     }
 
     // Show Notifications

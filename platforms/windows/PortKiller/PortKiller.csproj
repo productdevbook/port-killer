@@ -22,6 +22,11 @@
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.122" />
   </ItemGroup>
 
+  <!-- pk.exe and pkd.exe ride along when built: dotnet build -p:PkBinDir=<dir> -->
+  <ItemGroup Condition="'$(PkBinDir)' != ''">
+    <None Include="$(PkBinDir)\pk.exe;$(PkBinDir)\pkd.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

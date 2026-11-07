@@ -430,6 +430,18 @@ jobs:
         with:
           dotnet-version: '9.0.x'
 
+      - name: Setup Rust (pkd and pk ship inside the app)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+
+      - name: Build pkd and pk
+        run: |
+          foreach ($t in "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc") {
+            cargo build --release --locked -p pkd -p pk --target $t
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
       - name: Restore dependencies
         run: dotnet restore platforms/windows/PortKiller/PortKiller.csproj
 
@@ -439,6 +451,7 @@ jobs:
             -c Release `
             -r win-x64 `
             --self-contained false `
+            -p:PkBinDir="$PWD\target\x86_64-pc-windows-msvc\release" `
             -o publish/win-x64
 
       - name: Build and publish arm64
@@ -447,6 +460,7 @@ jobs:
             -c Release `
             -r win-arm64 `
             --self-contained false `
+            -p:PkBinDir="$PWD\target\aarch64-pc-windows-msvc\release" `
             -o publish/win-arm64
 
       - name: Create ZIP archives
@@ -487,6 +501,12 @@ jobs:
             gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 \
             librsvg2-bin desktop-file-utils file
 
+      - name: Setup Rust (pkd and pk ship inside the app)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build pkd and pk
+        run: cargo build --release --locked -p pkd -p pk
+
       - name: Build AppImage
         run: |
           VERSION="${{ env.RELEASE_VERSION }}"
@@ -499,6 +519,9 @@ jobs:
           mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 
           cp -r platforms/linux/src "$APPDIR/usr/share/port-killer/"
+          # pkd and pk ride along; the app installs pkd as a systemd user unit
+          mkdir -p "$APPDIR/usr/share/port-killer/bin"
+          cp target/release/pk target/release/pkd "$APPDIR/usr/share/port-killer/bin/"
           cp platforms/linux/port-killer.py "$APPDIR/usr/share/port-killer/"
           chmod +x "$APPDIR/usr/share/port-killer/port-killer.py"
 
@@ -569,6 +592,7 @@ jobs:
           ./"$FILE" --appimage-extract >/dev/null
           [ -f squashfs-root/usr/share/port-killer/port-killer.py ] || { echo "Missing entry point"; exit 1; }
           [ -f squashfs-root/usr/share/port-killer/src/ui/tray.py ] || { echo "Missing src/"; exit 1; }
+          [ -x squashfs-root/usr/share/port-killer/bin/pkd ] || { echo "Missing pkd"; exit 1; }
           [ -x squashfs-root/AppRun ] || { echo "AppRun not executable"; exit 1; }
           rm -rf squashfs-root
           echo "AppImage verified"

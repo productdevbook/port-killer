@@ -3,9 +3,17 @@ import signal
 import subprocess
 import time
 
+from . import pkd
+
+
 class PortScanner:
     @staticmethod
     def scan_ports():
+        # pkd's inventory when it runs, so the tray and `pk` agree
+        from_daemon = pkd.list_ports()
+        if from_daemon is not None:
+            return from_daemon
+
         ports = []
         try:
             # Try ss first (more complete on Linux as it shows all ports, even of other users)
@@ -250,6 +258,11 @@ class PortScanner:
         """
         if pid <= 0:
             return False
+
+        # Through pkd when it runs: logged in its activity, children included
+        done = pkd.kill(pid, force)
+        if done is not None:
+            return done
 
         try:
             if force:

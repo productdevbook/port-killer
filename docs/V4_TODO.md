@@ -27,9 +27,10 @@ Designs for everything below are on the v4 Design canvas.
 
 - [x] Run at login via `pk daemon install`: launchd agent (macOS), systemd user unit (Linux), Task Scheduler logon task (Windows). Verified on all three: install, `stop` stays stopped, crash restart (launchd, systemd), reinstall, uninstall; release `pkd.exe` runs without a console window
 - [ ] Shells run `pk migrate` (or its logic) once on first launch
-- [ ] Shells call the same install on first run
+- [x] Shells call the same install on first run
   - [x] macOS: the app registers its bundled `pkd` with `SMAppService.agent` (`Contents/Library/LaunchAgents/com.portkiller.app.pkd.plist`) unless a daemon already answers; Settings → General → "Background daemon" turns it off (unregisters, stops `pkd`). Tested: registers and starts, off stops and unregisters, on again restarts
-  - [ ] Windows, Linux
+  - [x] Windows: the WPF app runs its bundled `pk daemon install` (logon task) unless `pkd` answers; `RunDaemon: false` in settings.json uninstalls. Tested on the VM: app start → task installed, `pkd` running from the app folder
+  - [x] Linux: the tray runs the bundled `pk daemon install` (systemd user unit) in the background; from an AppImage it first copies `pk`/`pkd` to `~/.local/share/portkiller/bin`, since the mount path changes every run. Tested on the VM
 - [x] Windows: the logon task is registered from XML (no 72 h run limit, logs to `%LOCALAPPDATA%\PortKiller\pkd.log` via `pkd --log-file`)
 - [x] Windows: a crashed `pkd` was not restarted (Task Scheduler only retries launch failures). The task now runs `pkd --supervise`, which restarts the daemon on a non-zero exit with backoff and exits with it on `pk daemon stop`. Verified: kill → back in ~3 s, stop stays stopped, uninstall leaves no process
 - [ ] Privileged helper for root / other-user processes (SMAppService on macOS, polkit on Linux, elevated service on Windows)
@@ -60,6 +61,8 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] macOS: move the SwiftUI app onto `pkd` (menu-bar popover = Services, window = All ports / Routes / Automations / Activity / Settings, detail page, compare + share card)
   - [x] Step 1: `PKDClient` (JSON-RPC over the Unix socket, same path rules as `pkd`) and `DaemonPortScanner` behind `PortScannerProtocol`: ports and kills go through `pkd` when it runs (kills land in the activity log as "menu bar"), the in-app scanner otherwise. Swift tests decode real `ports.list` output and kill through a live `pkd`
   - [x] Live updates: `PKDSubscription` listens to `events` and refreshes at once; polling drops to a 15 s safety net while it is attached
+  - [x] Windows and Linux apps: `PkdClient` (named pipe) / `src/pkd.py` (Unix socket) behind the existing scanner and killer, falling back to in-process scanning. Tested against real `pkd` on both VMs: ports listed, kills land in the activity log as "tray"
+  - [x] A kill `pkd` received is never redone locally: only "could not connect" falls back; a timeout after sending counts as failed (kill waits up to 15 s, graceful takes up to 2.5 s per process)
   - [ ] Next: Services / Routes / Activity from `pkd`; replace the app's own tunnel and port-forward managers with routes
 - [ ] macOS v3 bugs to not carry over: Kill All ignoring filters, Force Kill calling normal kill, unwired ⌘R/T/K, "Show Window" opening a missing sponsors window, no UI for `refreshInterval`, duplicated K8s UI, ~530 raw spacing / ~160 raw colors bypassing tokens
 - [ ] Windows: WinUI shell on `pkd` (current app is WPF/.NET 9; README wrongly says WinUI 3)
@@ -71,9 +74,10 @@ Designs for everything below are on the v4 Design canvas.
 ## Release
 
 - [x] Standalone `pk` + `pkd` binaries: `release-cli.yml` on `pk-v*` tags builds macOS (arm64, x86_64), Linux gnu (x86_64, arm64), Windows (x86_64, arm64) on native runners, plus completions and SHA256SUMS, into a prerelease. Not run on GitHub yet; packaging and the x86_64 macOS cross build checked locally
-- [ ] Ship `pkd` and `pk` inside each app bundle (`release.yml`)
+- [x] Ship `pkd` and `pk` inside each app bundle (`release.yml`)
   - [x] macOS: `build-app.sh` builds universal `pkd` + `pk` into `Contents/MacOS`; `release.yml` sets up Rust and signs both (hardened runtime) before the app, so notarization covers them. Built and verified locally; not run on GitHub yet
-  - [ ] Windows, Linux
+  - [x] Windows: `release.yml` builds `pk`/`pkd` for x64 and arm64, `dotnet publish -p:PkBinDir=…` copies them next to `PortKiller.exe`. Built on the VM
+  - [x] Linux: `release.yml` builds them into the AppImage (`usr/share/port-killer/bin`) and checks they are there. Not run on GitHub yet
 - [x] Homebrew formula pointing at the `pk-v*` archives: `packaging/homebrew/formula.sh` renders `Formula/pk.rb` from SHA256SUMS (macOS/Linux, arm/intel, `brew services` block); `release-cli.yml` pushes it to `productdevbook/homebrew-tap` with the existing deploy key. Installed, `brew test` and `brew audit` clean from a local tap; not run on GitHub yet
 - [ ] Sign / notarize the daemon with the macOS app
 - [x] v4 README (install, commands, rule format checked against `pkd`, crate map)
