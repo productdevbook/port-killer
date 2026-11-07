@@ -15,6 +15,7 @@ struct ServicesView: View {
     @State private var search = ""
     @State private var stopping: Set<String> = []
     @State private var failure: String?
+    @State private var comparing = false
 
     private var groups: [PKDInventory.Group] {
         let needle = search.trimmingCharacters(in: .whitespaces).lowercased()
@@ -43,6 +44,9 @@ struct ServicesView: View {
                 TextField("Filter", text: $search)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 200)
+
+                Button("Compare…") { comparing = true }
+                    .help("Watch ports side by side under your own load")
 
                 Button {
                     Task { await appState.refreshServices() }
@@ -87,6 +91,7 @@ struct ServicesView: View {
                 .listStyle(.inset)
             }
         }
+        .sheet(isPresented: $comparing) { CompareSheet() }
         .task { await appState.refreshServices() }
     }
 

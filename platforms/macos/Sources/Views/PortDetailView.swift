@@ -27,6 +27,9 @@ struct PortDetailView: View {
                     exposuresSection
                 }
 
+                // Resource history from pkd (only shown once there is some)
+                PortHistorySection(port: port.port)
+
                 Divider()
 
                 // Command

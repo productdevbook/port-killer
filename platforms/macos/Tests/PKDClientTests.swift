@@ -244,7 +244,7 @@ private final class Heard: @unchecked Sendable {
 }
 
 /// Accepts any JSON result we don't care to read
-private struct AnyDecodable: Decodable {
+struct AnyDecodable: Decodable {
     init(from decoder: Decoder) throws {}
 }
 

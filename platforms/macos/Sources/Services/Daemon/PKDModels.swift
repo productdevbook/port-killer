@@ -285,3 +285,81 @@ nonisolated struct PKDService: Decodable, Sendable, Equatable, Identifiable {
         startedAt > 0 ? Date(timeIntervalSince1970: TimeInterval(startedAt)) : nil
     }
 }
+
+/// One averaged point of a port's resource history (`history.get`)
+nonisolated struct PKDSample: Decodable, Sendable, Equatable, Identifiable {
+    /// Unix ms
+    let at: Int64
+    let port: Int
+    let pid: Int?
+    let cpuPercent: Double
+    let rssBytes: Int64
+    let connections: Int
+
+    var id: Int64 { at }
+    var date: Date { Date(timeIntervalSince1970: TimeInterval(at) / 1000) }
+}
+
+nonisolated struct PKDHistoryQuery: Encodable, Sendable {
+    let port: Int
+    /// Unix ms
+    let since: Int64
+    let bucketMs: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case port, since
+        case bucketMs = "bucket_ms"
+    }
+
+    /// The last `minutes`, one point per minute
+    static func last(_ minutes: Int, port: Int) -> PKDHistoryQuery {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        return PKDHistoryQuery(port: port, since: now - Int64(minutes) * 60_000, bucketMs: 60_000)
+    }
+}
+
+/// `compare.watch`: sample these ports every second for a while
+nonisolated struct PKDCompareWatch: Encodable, Sendable {
+    let ports: [Int]
+    let durationMs: Int
+
+    enum CodingKeys: String, CodingKey {
+        case ports
+        case durationMs = "duration_ms"
+    }
+}
+
+/// What `compare.watch` reports, in full: `pk card` draws it as is
+nonisolated struct PKDCompareReport: Codable, Sendable, Equatable {
+    struct Stat: Codable, Sendable, Equatable {
+        let min: Double
+        let avg: Double
+        let p95: Double
+        let max: Double
+    }
+
+    struct Row: Codable, Sendable, Equatable, Identifiable {
+        let port: Int
+        let service: String?
+        let project: String?
+        let runtime: String
+        let samples: Int
+        let cpuPercent: Stat
+        let rssBytes: Stat
+        let connections: Stat
+        let restarts: Int
+
+        var id: Int { port }
+    }
+
+    let since: Int64
+    let until: Int64
+    let rows: [Row]
+
+    /// As pkd wrote it, for `pk card`
+    func json() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return try encoder.encode(self)
+    }
+}
