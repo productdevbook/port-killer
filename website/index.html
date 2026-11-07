@@ -160,8 +160,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space
       <div class="card"><span class="tag">Services</span><h3>Grouped by project</h3><p>Ports roll up into services (a process tree or a container) and services into projects, with the git branch. Stop the service, not just a PID.</p></div>
       <div class="card"><span class="tag">Activity</span><h3>A log of what changed</h3><p>What opened, what closed, what was killed and from where: menu bar, tray, terminal or an automation.</p></div>
       <div class="card"><span class="tag">Automations</span><h3>When, if, then</h3><p>Notify when a port opens, stop dev servers idle for an hour, call a webhook when the API goes down. They run with the app closed.</p></div>
-      <div class="card"><span class="tag">Routes</span><h3>Share a port</h3><p>Cloudflare, Tailscale, ngrok or any tunnel tool you describe in config, plus Kubernetes forwards. Supervised, restarted, and still up after the app quits.</p></div>
-      <div class="card"><span class="tag">History</span><h3>CPU, memory, connections</h3><p>The last hour of every port, and side-by-side compare under your own load, with a share card at the end.</p></div>
+      <div class="card"><span class="tag">Routes</span><h3>Share a port</h3><p>Cloudflare, Tailscale, ngrok, Inspectr or any tunnel tool you describe in config, plus Kubernetes forwards. Supervised, restarted, and still up after the app quits.</p></div>
+      <div class="card"><span class="tag">History</span><h3>CPU, memory, traffic</h3><p>The last hour of every port, bytes in and out included, and side-by-side compare under your own load, with a share card at the end.</p></div>
+      <div class="card"><span class="tag">Clashes</span><h3>Port already taken</h3><p>On Linux, a server that dies because its port is taken shows up in the log with whoever holds it, even if it lived for a millisecond.</p></div>
       <div class="card"><span class="tag">Machines</span><h3>Other computers too</h3><p>List another box’s ports over SSH, macOS, Linux or Windows, with <code class="inline">pk --host</code>.</p></div>
     </div>
   </div>
