@@ -107,8 +107,11 @@ final class AppState {
 
     /// pkd's activity log, newest first
     var activity: [PKDEvent] = []
-    /// Whether pkd answered the last activity load (shows the Activity page)
-    var activityAvailable = false
+    /// Whether pkd answered the last activity load (shows the pages that
+    /// only pkd can fill: Services, Activity)
+    var daemonAvailable = false
+    /// pkd's services, grouped by project
+    var services = PKDInventory.empty
 
     /// ID of the currently selected port in the detail view
     var selectedPortID: String? = nil
@@ -192,7 +195,7 @@ final class AppState {
         var result: [PortInfo]
 
         switch selectedSidebarItem {
-        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .activity:
+        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .services, .activity:
             result = ports
         case .favorites:
             var activePorts = Set<Int>()
@@ -325,12 +328,14 @@ final class AppState {
                         self?.daemonSync.schedule()
                         await self?.refresh()
                         await self?.refreshActivity()
+                        await self?.refreshServices()
                         await self?.tunnelManager.syncRoutes()
                     }
                 } else {
                     Task { @MainActor in
                         await self?.refresh()
                         await self?.refreshActivity()
+                        await self?.refreshServices()
                     }
                 }
             }

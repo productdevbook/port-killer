@@ -19,7 +19,8 @@ struct SidebarView: View {
                 // Watched row with add button
                 watchedRow
 
-                if appState.activityAvailable {
+                if appState.daemonAvailable {
+                    sidebarRow(.services, count: appState.services.services.count)
                     Label(SidebarItem.activity.title, systemImage: SidebarItem.activity.icon)
                         .tag(SidebarItem.activity)
                 }

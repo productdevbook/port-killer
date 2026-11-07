@@ -249,8 +249,9 @@ private struct AnyDecodable: Decodable {
 }
 
 /// Quick tunnels through pkd: they survive the app, and the app follows
-/// their state. Needs `PKD_TEST_SOCKET` and a pkd whose PATH has a
-/// `cloudflared` (a stub printing a trycloudflare URL will do).
+/// their state. The live test needs `PKD_TEST_TUNNELS=1` besides
+/// `PKD_TEST_SOCKET`, and a pkd whose PATH has a `cloudflared` (a stub
+/// printing a trycloudflare URL will do).
 @MainActor
 struct DaemonTunnelTests {
     @Test("Decodes a route", arguments: [
@@ -285,7 +286,7 @@ struct DaemonTunnelTests {
         #expect(tunnel.routeID == nil)
     }
 
-    @Test("Starts and stops a quick tunnel through pkd", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    @Test("Starts and stops a quick tunnel through pkd", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_TUNNELS"] != nil))
     func live() async throws {
         let client = PKDClient(socketPath: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!)
         let manager = TunnelManager(daemon: client)
@@ -315,5 +316,65 @@ struct DaemonTunnelTests {
         let routes: [PKDRoute] = try client.call("routes.list", [String: String]())
         #expect(!routes.contains { $0.spec.localPort == 4101 && $0.isActive })
         #expect(manager.tunnelState(for: 4101) == nil)
+    }
+}
+
+/// The Services page: pkd's inventory, grouped by project, stopped whole
+struct DaemonServicesTests {
+    static let inventory = #"""
+    {"taken_at": 1, "projects": [
+      {"id": "/src/web", "name": "web", "root": "/src/web", "branch": "main", "kind": "git"},
+      {"id": "/src/empty", "name": "empty", "root": "/src/empty", "branch": null, "kind": "node"},
+      {"id": "/src/api", "name": "Api", "root": "/src/api", "branch": null, "kind": "cargo"}],
+     "services": [
+      {"id": "pid:2", "name": "vite", "source": {"kind": "process"}, "project_id": "/src/web", "runtime": "node", "process_type": "development", "pid": 2, "ports": [5173, 24678], "started_at": 1794000362, "rss_bytes": 54001664, "cpu_percent": 0.5, "connections": 1},
+      {"id": "pid:1", "name": "api", "source": {"kind": "process"}, "project_id": "/src/api", "runtime": "rust", "process_type": "development", "pid": 1, "ports": [8080], "started_at": 0, "rss_bytes": 0, "cpu_percent": 0, "connections": 0},
+      {"id": "container:ab", "name": "db-1", "source": {"kind": "docker", "container_id": "ab", "image": "postgres:16"}, "project_id": null, "runtime": "unknown", "process_type": "database", "pid": null, "ports": [5432], "started_at": 0, "rss_bytes": 0, "cpu_percent": 0, "connections": 0}]}
+    """#
+
+    @Test("Groups services by project, loose ones last")
+    func groups() throws {
+        let inventory = try PKDClient.decoder.decode(PKDInventory.self, from: Data(Self.inventory.utf8))
+        let groups = inventory.grouped
+        #expect(groups.map { $0.project?.name } == ["Api", "web", nil])
+        #expect(groups[1].services.first?.ports == [5173, 24678])
+        #expect(groups[2].services.first?.source.image == "postgres:16")
+        #expect(groups[0].services.first?.startedDate == nil)
+    }
+
+    @Test("Service and project targets encode as pkd reads them")
+    func targets() throws {
+        let json = String(decoding: try JSONEncoder().encode(PKDKillParams.service("pid:2")), as: UTF8.self)
+        #expect(json.contains(#""target":{"type":"service","value":"pid:2"}"#))
+        let pid = String(decoding: try JSONEncoder().encode(PKDKillParams.pid(7, force: true)), as: UTF8.self)
+        #expect(pid.contains(#""value":7"#))
+    }
+
+    @Test("Stops a service through pkd", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    func stopsService() async throws {
+        let client = PKDClient(socketPath: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!)
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = ["-m", "http.server", "47631", "--bind", "127.0.0.1"]
+        server.standardOutput = FileHandle.nullDevice
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { if server.isRunning { server.terminate() } }
+
+        struct None: Encodable {}
+        var found: PKDService?
+        for _ in 0..<20 where found == nil {
+            try await Task.sleep(for: .milliseconds(500))
+            let _: AnyDecodable = try client.call("scan.now", None())
+            let inventory: PKDInventory = try client.call("services.list", None())
+            found = inventory.services.first { $0.ports.contains(47631) }
+        }
+        let service = try #require(found)
+        var killer = client
+        killer.timeout = 15
+        let outcome: PKDKillOutcome = try killer.call("kill", PKDKillParams.service(service.id))
+        #expect(outcome.failed.isEmpty)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(!server.isRunning)
     }
 }

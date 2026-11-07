@@ -35,7 +35,21 @@ nonisolated struct PKDListPorts: Encodable, Sendable {
 nonisolated struct PKDKillParams: Encodable, Sendable {
     struct Target: Encodable, Sendable {
         let type: String
-        let value: Int
+        let value: Value
+
+        /// A pid or port is a number; a service or project id a string
+        enum Value: Encodable, Sendable {
+            case number(Int)
+            case text(String)
+
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.singleValueContainer()
+                switch self {
+                case .number(let n): try c.encode(n)
+                case .text(let t): try c.encode(t)
+                }
+            }
+        }
     }
 
     let target: Target
@@ -45,11 +59,20 @@ nonisolated struct PKDKillParams: Encodable, Sendable {
 
     static func pid(_ pid: Int, force: Bool) -> PKDKillParams {
         PKDKillParams(
-            target: Target(type: "pid", value: pid),
+            target: Target(type: "pid", value: .number(pid)),
             mode: force ? "force" : "graceful",
             tree: true,
             client: "menu bar"
         )
+    }
+
+    /// A service from `services.list`, or every service of a project
+    static func service(_ id: String) -> PKDKillParams {
+        PKDKillParams(target: Target(type: "service", value: .text(id)), mode: "graceful", tree: true, client: "menu bar")
+    }
+
+    static func project(_ id: String) -> PKDKillParams {
+        PKDKillParams(target: Target(type: "project", value: .text(id)), mode: "graceful", tree: true, client: "menu bar")
     }
 }
 
@@ -170,4 +193,72 @@ nonisolated struct PKDRouteStart: Encodable, Sendable {
 
 nonisolated struct PKDRouteID: Encodable, Sendable {
     let id: String
+}
+
+/// `services.list`: what is running, grouped by the project it belongs to
+nonisolated struct PKDInventory: Decodable, Sendable, Equatable {
+    let projects: [PKDProject]
+    let services: [PKDService]
+
+    static let empty = PKDInventory(projects: [], services: [])
+
+    /// The services of one project, or (project nil) of none
+    struct Group: Identifiable, Sendable, Equatable {
+        let project: PKDProject?
+        let services: [PKDService]
+
+        var id: String { project?.id ?? "" }
+    }
+
+    /// Services by project, projects by name; services outside any
+    /// project come last
+    var grouped: [Group] {
+        let byProject = Dictionary(grouping: services, by: \.projectId)
+        var groups: [Group] = projects
+            .sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+            .compactMap { project in
+                guard let members = byProject[project.id], !members.isEmpty else { return nil }
+                return Group(project: project, services: members.sorted { $0.name < $1.name })
+            }
+        let known = Set(projects.map(\.id))
+        let loose = services.filter { $0.projectId.map { !known.contains($0) } ?? true }
+        if !loose.isEmpty {
+            groups.append(Group(project: nil, services: loose.sorted { $0.name < $1.name }))
+        }
+        return groups
+    }
+}
+
+nonisolated struct PKDProject: Decodable, Sendable, Equatable, Identifiable {
+    let id: String
+    let name: String
+    let root: String?
+    let branch: String?
+    let kind: String
+}
+
+nonisolated struct PKDService: Decodable, Sendable, Equatable, Identifiable {
+    struct Source: Decodable, Sendable, Equatable {
+        /// `process` or `docker`
+        let kind: String
+        let image: String?
+    }
+
+    let id: String
+    let name: String
+    let source: Source
+    let projectId: String?
+    let runtime: String
+    let processType: String
+    let pid: Int?
+    let ports: [Int]
+    /// Unix seconds
+    let startedAt: Int64
+    let rssBytes: Int64
+    let cpuPercent: Double
+    let connections: Int
+
+    var startedDate: Date? {
+        startedAt > 0 ? Date(timeIntervalSince1970: TimeInterval(startedAt)) : nil
+    }
 }

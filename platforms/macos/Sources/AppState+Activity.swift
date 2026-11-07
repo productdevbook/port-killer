@@ -17,6 +17,6 @@ extension AppState {
             try? client.call("events.list", PKDEventsQuery())
         }.value
         activity = events ?? []
-        activityAvailable = events != nil
+        daemonAvailable = events != nil
     }
 }
