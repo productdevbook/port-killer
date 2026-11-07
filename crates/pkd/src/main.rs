@@ -123,6 +123,14 @@ async fn run(args: Args) -> Result<()> {
         .config
         .unwrap_or_else(|| config_dir().join("config.toml"));
 
+    // Two login items (the app's and `pk daemon install`) may both start
+    // one: the second leaves quietly, and a clean exit keeps launchd and
+    // systemd from restarting it
+    if server::answering(&endpoint).await {
+        eprintln!("pkd is already running at {}", endpoint.display());
+        return Ok(());
+    }
+
     let config = config::load(&config_path)?;
     let store = portkiller_store::Store::open(&db)?;
     let daemon = daemon::Daemon::new(

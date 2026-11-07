@@ -18,6 +18,14 @@ use std::sync::atomic::Ordering;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{broadcast, mpsc};
 
+/// Whether another daemon already answers on the endpoint
+pub async fn answering(endpoint: &Endpoint) -> bool {
+    match endpoint.name() {
+        Ok(name) => Stream::connect(name).await.is_ok(),
+        Err(_) => false,
+    }
+}
+
 pub async fn bind(endpoint: &Endpoint) -> Result<Listener> {
     if let Endpoint::Path(path) = endpoint {
         if let Some(dir) = path.parent() {
@@ -25,7 +33,7 @@ pub async fn bind(endpoint: &Endpoint) -> Result<Listener> {
         }
         if path.exists() {
             // A live daemon answers; a stale file from a crash does not
-            if Stream::connect(endpoint.name()?).await.is_ok() {
+            if answering(endpoint).await {
                 bail!("pkd is already running at {}", path.display());
             }
             std::fs::remove_file(path)?;
