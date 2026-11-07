@@ -278,6 +278,12 @@ struct DaemonTunnelTests {
         #expect(route.isInbound)
         let json = String(decoding: try JSONEncoder().encode(PKDRouteStart(via: "tailscale_serve", localPort: 3000)), as: UTF8.self)
         #expect(json.contains(#""local_port":3000"#))
+        #expect(!json.contains("provider"))
+
+        let custom = PKDRouteStart.picked("custom:bore", port: 4000)
+        #expect(custom.via == "custom" && custom.provider == "bore")
+        let plugin = #"{"id": "route-5", "spec": {"via": "custom", "provider": "bore", "command": ["bore"], "live": "bore.pub:", "local_port": 4000}, "direction": "outbound", "state": "live", "address": "bore.pub:41234", "started_at": 1, "pid": 6}"#
+        #expect(try PKDClient.decoder.decode(PKDRoute.self, from: Data(plugin.utf8)).provider == "bore")
     }
 
     @Test("A missing provider is an error, not a crash", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))

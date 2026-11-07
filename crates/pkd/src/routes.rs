@@ -62,7 +62,15 @@ impl RouteManager {
         routes
     }
 
-    pub async fn start(&self, spec: RouteSpec) -> Result<Route, RpcError> {
+    pub async fn start(&self, mut spec: RouteSpec) -> Result<Route, RpcError> {
+        if let RouteKind::Custom {
+            provider, command, ..
+        } = &spec.kind
+        {
+            if command.is_empty() {
+                spec.kind = self.provider(provider, spec.local_port).await?;
+            }
+        }
         let tool = spec.kind.tool();
         if which(tool).is_none() {
             return Err(RpcError::new(
@@ -76,6 +84,26 @@ impl RouteManager {
         let route = self.launch(id, spec, now, expires_at);
         self.save(&route);
         Ok(route)
+    }
+
+    /// A `[[providers]]` entry from config.toml, ready to run on `port`
+    async fn provider(&self, name: &str, port: u16) -> Result<RouteKind, RpcError> {
+        let Some(daemon) = self.daemon.upgrade() else {
+            return Err(RpcError::internal("shutting down"));
+        };
+        let config = daemon.config.read().await;
+        let provider = config
+            .providers
+            .iter()
+            .find(|p| p.name == name)
+            .filter(|p| !p.command.is_empty())
+            .ok_or_else(|| {
+                RpcError::new(
+                    RpcError::PROVIDER_UNAVAILABLE,
+                    format!("no provider `{name}` under [[providers]] in config.toml"),
+                )
+            })?;
+        Ok(provider.kind(port))
     }
 
     /// Bring back the routes that were running when `pkd` last went away.
@@ -117,8 +145,8 @@ impl RouteManager {
             e.port = Some(port);
             daemon.record(e);
 
-            let tool = r.spec.kind.tool();
-            if which(tool).is_none() {
+            let tool = r.spec.kind.tool().to_string();
+            if which(&tool).is_none() {
                 self.launch_failed(r, format!("`{tool}` is not installed or not on PATH"));
                 continue;
             }
@@ -331,6 +359,7 @@ fn forget(daemon: &Daemon, id: &str) {
 /// but only if that PID still runs the provider's executable.
 async fn reap_orphan(daemon: &Daemon, pid: u32, spec: &RouteSpec) {
     let tool = spec.kind.tool();
+    let tool = tool.rsplit(['/', '\\']).next().unwrap_or(tool);
     let ours = daemon
         .snapshot
         .read()
@@ -360,14 +389,15 @@ fn is_active(state: &RouteState) -> bool {
     )
 }
 
-fn via(kind: &RouteKind) -> &'static str {
+fn via(kind: &RouteKind) -> String {
     match kind {
-        RouteKind::CloudflareQuick => "cloudflare quick",
-        RouteKind::CloudflareNamed { .. } => "cloudflare named",
-        RouteKind::TailscaleServe => "tailscale serve",
-        RouteKind::TailscaleFunnel => "tailscale funnel",
-        RouteKind::Kubectl { .. } => "kubectl",
-        RouteKind::Ngrok { .. } => "ngrok",
+        RouteKind::CloudflareQuick => "cloudflare quick".into(),
+        RouteKind::CloudflareNamed { .. } => "cloudflare named".into(),
+        RouteKind::TailscaleServe => "tailscale serve".into(),
+        RouteKind::TailscaleFunnel => "tailscale funnel".into(),
+        RouteKind::Kubectl { .. } => "kubectl".into(),
+        RouteKind::Ngrok { .. } => "ngrok".into(),
+        RouteKind::Custom { provider, .. } => provider.clone(),
     }
 }
 
@@ -438,6 +468,11 @@ fn command_for(spec: &RouteSpec) -> Command {
                 .arg(format!("{port}:{remote_port}"));
             c
         }
+        RouteKind::Custom { command, .. } => {
+            let mut c = Command::new(&command[0]);
+            c.args(&command[1..]);
+            c
+        }
         RouteKind::TailscaleServe | RouteKind::TailscaleFunnel => unreachable!("not supervised"),
     }
 }
@@ -455,6 +490,21 @@ fn live_address(spec: &RouteSpec, line: &str) -> Option<String> {
         RouteKind::Kubectl { .. } => line
             .contains("Forwarding from")
             .then(|| format!("localhost:{}", spec.local_port)),
+        RouteKind::Custom { live, .. } => {
+            if live.is_empty() || !line.contains(live.as_str()) {
+                return None;
+            }
+            let clean = |w: &str| {
+                w.trim_matches(|c: char| "|,;\"'()<>".contains(c))
+                    .to_string()
+            };
+            let words: Vec<&str> = line.split_whitespace().collect();
+            words
+                .iter()
+                .find(|w| w.contains("://"))
+                .or_else(|| words.iter().find(|w| w.contains(live.as_str())))
+                .map(|w| clean(w))
+        }
         RouteKind::Ngrok { .. } => {
             let v: serde_json::Value = serde_json::from_str(line).ok()?;
             (v.get("msg")?.as_str()? == "started tunnel")
@@ -740,6 +790,10 @@ async fn tailnet_name() -> Option<String> {
 
 /// Find an executable on PATH
 pub fn which(tool: &str) -> Option<std::path::PathBuf> {
+    if tool.contains(['/', '\\']) {
+        let path = std::path::PathBuf::from(tool);
+        return path.is_file().then_some(path);
+    }
     let exts: &[&str] = if cfg!(windows) {
         &[".exe", ".cmd", ""]
     } else {
@@ -762,6 +816,43 @@ mod tests {
             local_port: 3000,
             expires_in_ms: None,
         }
+    }
+
+    #[test]
+    fn config_provider_runs_and_reads_its_address() {
+        let config: portkiller_proto::Config = toml::from_str(
+            r#"
+            [[providers]]
+            name = "bore"
+            command = ["bore", "local", "{port}", "--to", "bore.pub"]
+            live = "bore.pub:"
+
+            [[providers]]
+            name = "web"
+            command = ["/opt/web/bin/tun", "--port={port}"]
+            "#,
+        )
+        .unwrap();
+        let bore = spec(config.providers[0].kind(3000));
+        assert_eq!(bore.kind.tool(), "bore");
+        let RouteKind::Custom { command, .. } = &bore.kind else {
+            unreachable!()
+        };
+        assert_eq!(command, &["bore", "local", "3000", "--to", "bore.pub"]);
+        assert_eq!(live_address(&bore, "connecting"), None);
+        assert_eq!(
+            live_address(&bore, "INFO listening at bore.pub:41234"),
+            Some("bore.pub:41234".into())
+        );
+
+        // `live` defaults to https://, and a URL wins over the matched word
+        let web = spec(config.providers[1].kind(8080));
+        assert_eq!(web.kind.tool(), "/opt/web/bin/tun");
+        assert_eq!(
+            live_address(&web, "ready: (https://abc.example.dev)"),
+            Some("https://abc.example.dev".into())
+        );
+        assert_eq!(via(&web.kind), "web");
     }
 
     #[test]

@@ -121,6 +121,9 @@ enum Command {
         port: u16,
         #[arg(long, value_enum, default_value_t = Via::Quick)]
         via: Via,
+        /// A provider from `[[providers]]` in config.toml, instead of --via
+        #[arg(long, conflicts_with = "via")]
+        provider: Option<String>,
         /// Named tunnel (with --via named)
         #[arg(long)]
         tunnel: Option<String>,
@@ -279,11 +282,18 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Expose {
             port,
             via,
+            provider,
             tunnel,
             hostname,
             duration,
         } => {
             let kind = match via {
+                // pkd fills in the command from config.toml
+                _ if provider.is_some() => RouteKind::Custom {
+                    provider: provider.unwrap_or_default(),
+                    command: Vec::new(),
+                    live: String::new(),
+                },
                 Via::Quick => RouteKind::CloudflareQuick,
                 Via::Named => RouteKind::CloudflareNamed {
                     tunnel: tunnel.context("--via named needs --tunnel")?,
@@ -1055,6 +1065,9 @@ fn print_routes(routes: &[Route]) {
 }
 
 fn route_via(r: &Route) -> String {
+    if let RouteKind::Custom { provider, .. } = &r.spec.kind {
+        return provider.clone();
+    }
     serde_json::to_value(&r.spec.kind)
         .ok()
         .and_then(|v| v.get("via").and_then(|v| v.as_str().map(String::from)))

@@ -318,6 +318,16 @@ pub enum RouteKind {
         #[serde(default)]
         domain: Option<String>,
     },
+    /// A provider defined under `[[providers]]` in config.toml. `pkd` fills
+    /// in `command` and `live` from there when the route starts, so a
+    /// restored route runs what it ran before.
+    Custom {
+        provider: String,
+        #[serde(default)]
+        command: Vec<String>,
+        #[serde(default)]
+        live: String,
+    },
     /// Inbound: a Kubernetes service brought to localhost
     Kubectl {
         #[serde(default)]
@@ -343,12 +353,14 @@ impl RouteKind {
     }
 
     /// The executable this route needs on PATH
-    pub fn tool(&self) -> &'static str {
+    pub fn tool(&self) -> &str {
         match self {
             RouteKind::CloudflareQuick | RouteKind::CloudflareNamed { .. } => "cloudflared",
             RouteKind::TailscaleServe | RouteKind::TailscaleFunnel => "tailscale",
             RouteKind::Ngrok { .. } => "ngrok",
             RouteKind::Kubectl { .. } => "kubectl",
+            // A bare name is looked up on PATH; a path is used as is
+            RouteKind::Custom { command, .. } => command.first().map_or("", String::as_str),
         }
     }
 }
@@ -415,6 +427,47 @@ pub struct Config {
     pub kill: KillConfig,
     pub rules: Vec<Rule>,
     pub machines: Vec<Machine>,
+    /// Extra tunnel providers: `pk expose 3000 --provider NAME`
+    pub providers: Vec<Provider>,
+}
+
+/// A tunnel tool PortKiller doesn't know, described well enough to run it:
+///
+/// ```toml
+/// [[providers]]
+/// name = "bore"
+/// command = ["bore", "local", "{port}", "--to", "bore.pub"]
+/// live = "bore.pub:"
+/// ```
+///
+/// `{port}` in the command becomes the local port. The first output line
+/// containing `live` marks the route live; its address is the first word
+/// on that line with `://` in it, else the word containing `live`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Provider {
+    pub name: String,
+    pub command: Vec<String>,
+    #[serde(default = "default_live")]
+    pub live: String,
+}
+
+fn default_live() -> String {
+    "https://".into()
+}
+
+impl Provider {
+    /// The route kind for this provider, with `{port}` filled in
+    pub fn kind(&self, port: u16) -> RouteKind {
+        RouteKind::Custom {
+            provider: self.name.clone(),
+            command: self
+                .command
+                .iter()
+                .map(|a| a.replace("{port}", &port.to_string()))
+                .collect(),
+            live: self.live.clone(),
+        }
+    }
 }
 
 /// Another computer whose ports PortKiller shows, reached over SSH

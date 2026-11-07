@@ -159,6 +159,8 @@ struct ExposeSheet: View {
     @State private var port = ""
     @State private var via = PKDRouteStart.exposeProviders[0].via
     @State private var starting = false
+    /// `[[providers]]` from config.toml
+    @State private var custom: [String] = []
 
     private var portNumber: Int? {
         Int(port).flatMap { (1...65535).contains($0) ? $0 : nil }
@@ -171,7 +173,16 @@ struct ExposeSheet: View {
                 ForEach(PKDRouteStart.exposeProviders, id: \.via) { provider in
                     Text(provider.title).tag(provider.via)
                 }
+                ForEach(custom, id: \.self) { name in
+                    Text(name).tag("custom:\(name)")
+                }
             }
+        }
+        .task {
+            let client = PKDClient()
+            custom = await Task.detached {
+                ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
+            }.value
         }
         .formStyle(.grouped)
         .frame(width: 360)
@@ -184,7 +195,7 @@ struct ExposeSheet: View {
                     guard let portNumber else { return }
                     starting = true
                     Task {
-                        await onStart(PKDRouteStart(via: via, localPort: portNumber))
+                        await onStart(.picked(via, port: portNumber))
                         dismiss()
                     }
                 }

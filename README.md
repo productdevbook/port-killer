@@ -69,7 +69,7 @@ and a container owns its ports instead of `com.docker.backend`.
 | `pk events [-f]` | Activity log: what started, stopped, clashed, was killed |
 | `pk history 3000 --since 6h` | CPU, memory and connections of a port over time |
 | `pk compare 3000 3001 --for 2m` | Two running ports side by side while you load them; `--card card.svg` draws a share card |
-| `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel\|ngrok`) |
+| `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel\|ngrok`, or `--provider NAME` from config) |
 | `pk forward svc/api 8080:80` | Kubernetes service on localhost, reconnecting |
 | `pk routes`, `pk unexpose <id>` | Tunnels and forwards; they survive a daemon restart |
 | `pk machines`, `pk --host box …` | Other computers over SSH, macOS, Linux or Windows |
@@ -116,6 +116,17 @@ Triggers: `opened`, `closed`, `every`. Conditions: `port`, `process` (substring
 or `*` glob), `project`, `runtime`, `uptime_over`, `idle_for`, `memory_over`.
 Actions: `kill`, `notify`, `webhook`, `exec` (with `PK_PORT`, `PK_PID`,
 `PK_EVENT` set), `stop_routes`.
+
+Any other tunnel tool can be a provider. Describe how to run it and which
+output line means it's live, then `pk expose 3000 --provider bore` (the apps
+list it too):
+
+```toml
+[[providers]]
+name = "bore"
+command = ["bore", "local", "{port}", "--to", "bore.pub"]
+live = "bore.pub:"    # default "https://"; the address is the first URL on that line, else the word containing this
+```
 
 ## The apps
 

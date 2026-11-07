@@ -160,6 +160,8 @@ nonisolated struct PKDRoute: Decodable, Sendable, Equatable, Identifiable {
         let namespace: String?
         let remotePort: Int?
         let hostname: String?
+        /// A `[[providers]]` entry's name (`via` is `custom`)
+        let provider: String?
     }
 
     let id: String
@@ -185,6 +187,7 @@ nonisolated struct PKDRoute: Decodable, Sendable, Equatable, Identifiable {
         case "tailscale_funnel": "Tailscale funnel"
         case "ngrok": "ngrok"
         case "kubectl": "kubectl \(spec.resource ?? "")\(spec.remotePort.map { ":\($0)" } ?? "")"
+        case "custom": spec.provider ?? "custom"
         default: spec.via
         }
     }
@@ -195,10 +198,20 @@ nonisolated struct PKDRoute: Decodable, Sendable, Equatable, Identifiable {
 nonisolated struct PKDRouteStart: Encodable, Sendable {
     let via: String
     let localPort: Int
+    /// With `via: custom`: a `[[providers]]` name; pkd fills in the rest
+    var provider: String?
 
     enum CodingKeys: String, CodingKey {
-        case via
+        case via, provider
         case localPort = "local_port"
+    }
+
+    /// `custom:<name>` in the Expose picker
+    static func picked(_ choice: String, port: Int) -> PKDRouteStart {
+        if choice.hasPrefix("custom:") {
+            return PKDRouteStart(via: "custom", localPort: port, provider: String(choice.dropFirst("custom:".count)))
+        }
+        return PKDRouteStart(via: choice, localPort: port)
     }
 
     static func quickTunnel(port: Int) -> PKDRouteStart {
@@ -362,4 +375,20 @@ nonisolated struct PKDCompareReport: Codable, Sendable, Equatable {
         encoder.keyEncodingStrategy = .convertToSnakeCase
         return try encoder.encode(self)
     }
+}
+
+/// The part of `config.get` the app reads: extra tunnel providers
+nonisolated struct PKDProvidersConfig: Decodable, Sendable {
+    struct Provider: Decodable, Sendable {
+        let name: String
+    }
+
+    let providers: [Provider]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        providers = try c.decodeIfPresent([Provider].self, forKey: .providers) ?? []
+    }
+
+    enum CodingKeys: String, CodingKey { case providers }
 }

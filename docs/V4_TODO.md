@@ -45,7 +45,8 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] Clash detection without `pk free`: a dev server that fails with EADDRINUSE (watch for a process exiting right after a sibling took its port)
 - [x] `closed` raced ahead of `killed` for ports PortKiller itself stopped; such `closed` events are now dropped
 - [x] ngrok provider: `pk expose 3000 --via ngrok [--hostname static.domain]` runs `ngrok http --log stdout --log-format json`, live on the `started tunnel` line, failure reason from the JSON `err`. Outbound tunnels not live within 90 s now fail with what they last said (ngrok retries forever), and each distinct reason lands in the activity log while starting. Failure paths tested against real ngrok 3.39 (no authtoken, no DNS); the live path needs an account
-- [ ] Inspectr provider, community provider plugins
+- [x] Community provider plugins: `[[providers]]` in config.toml (`name`, `command` with `{port}`, `live` marker) runs any tunnel tool as a supervised route (`via: custom`, resolved when started so a restored route runs the same command). `pk expose 3000 --provider NAME`; the macOS Expose sheet lists them; an unknown name is a clear error. Tested with a stub tool through `pkd` (live, address, events, stop) and in unit tests
+- [ ] Inspectr as a built-in provider: can be a `[[providers]]` entry today; a built-in needs its CLI flags and "live" line confirmed (its docs site was unreachable from here and it isn't installed)
 - [x] Persist routes across daemon restarts: running routes live in the store's `routes` table and come back on start (remaining expiry kept); a crash's orphaned cloudflared/kubectl is stopped first by saved PID + executable name; explicit stop, failure or expiry forgets them. Tested on Linux and Windows (graceful stop, `kill -9`, expiry, unexpose)
 - [ ] UniFFI bindings of `portkiller-core` / `portkiller-proto` types for the native shells
 

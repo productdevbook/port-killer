@@ -341,23 +341,23 @@ fn rules_of(v3: &V3) -> Vec<Rule> {
         let notify = vec![Action::Notify { message: None }];
         if w.notify_on_start {
             out.push(Rule {
-                    id: format!("v3-watch-{}-opened", w.port),
-                    name: format!("Notify when :{} starts", w.port),
-                    enabled: true,
-                    when: Trigger::Opened,
-                    conditions: port.clone(),
-                    then: notify.clone(),
-                });
+                id: format!("v3-watch-{}-opened", w.port),
+                name: format!("Notify when :{} starts", w.port),
+                enabled: true,
+                when: Trigger::Opened,
+                conditions: port.clone(),
+                then: notify.clone(),
+            });
         }
         if w.notify_on_stop {
             out.push(Rule {
-                    id: format!("v3-watch-{}-closed", w.port),
-                    name: format!("Notify when :{} stops", w.port),
-                    enabled: true,
-                    when: Trigger::Closed,
-                    conditions: port,
-                    then: notify,
-                });
+                id: format!("v3-watch-{}-closed", w.port),
+                name: format!("Notify when :{} stops", w.port),
+                enabled: true,
+                when: Trigger::Closed,
+                conditions: port,
+                then: notify,
+            });
         }
     }
     for k in &v3.auto_kill {
@@ -392,13 +392,13 @@ fn rules_of(v3: &V3) -> Vec<Rule> {
             k.name.trim().to_string()
         };
         out.push(Rule {
-                id: format!("v3-autokill-{}", k.id.to_lowercase()),
-                name,
-                enabled: k.is_enabled,
-                when: Trigger::Every { minutes: 1 },
-                conditions,
-                then,
-            });
+            id: format!("v3-autokill-{}", k.id.to_lowercase()),
+            name,
+            enabled: k.is_enabled,
+            when: Trigger::Every { minutes: 1 },
+            conditions,
+            then,
+        });
     }
 
     out
@@ -501,7 +501,10 @@ mod tests {
         assert_eq!(out.removed, ["favorite :5432", "Notify when :8080 starts"]);
         assert_eq!(out.rules, ["Kill stale node (updated)"]);
         let ids: Vec<&str> = config.rules.iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(ids, ["mine", "v3-autokill-a1b2c3d4-0000-0000-0000-000000000001"]);
+        assert_eq!(
+            ids,
+            ["mine", "v3-autokill-a1b2c3d4-0000-0000-0000-000000000001"]
+        );
         assert!(apply(&v3, &mut config, true).is_empty());
 
         // Without sync nothing is ever removed
@@ -524,7 +527,10 @@ mod tests {
         assert_eq!(v3.watched[0].port, 5173);
         assert_eq!(v3.refresh_secs, Some(10));
         let mut config = Config::default();
-        assert_eq!(apply(&v3, &mut config, false).rules, ["Notify when :5173 stops"]);
+        assert_eq!(
+            apply(&v3, &mut config, false).rules,
+            ["Notify when :5173 stops"]
+        );
 
         let linux =
             br#"{"favorites": [8000, 8000], "use_tree_view": true, "hide_system_processes": true}"#;
