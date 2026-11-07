@@ -1,10 +1,12 @@
 import SwiftUI
+import Defaults
 import LaunchAtLogin
 import KeyboardShortcuts
 @preconcurrency import UserNotifications
 
 struct OnboardingSetupStep: View {
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @Default(.runDaemon) private var runDaemon
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -30,13 +32,35 @@ struct OnboardingSetupStep: View {
             .background(Theme.Colors.surfaceCard)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
+            // Background daemon (only in the app bundle, which carries pkd)
+            if DaemonAgent.isBundled {
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    Toggle(isOn: $runDaemon) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
+                            Text("Background Daemon")
+                                .fontWeight(.medium)
+                            Text("Keep history, automations and tunnels running with the app closed, and use `pk` in the terminal")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .toggleStyle(.switch)
+                    .onChange(of: runDaemon) { _, run in
+                        DaemonAgent.apply(run)
+                    }
+                }
+                .padding(Spacing.lg)
+                .background(Theme.Colors.surfaceCard)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.md))
+            }
+
             // Notifications
             VStack(alignment: .leading, spacing: Spacing.md) {
                 HStack {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Notifications")
                             .fontWeight(.medium)
-                        Text("Get notified when watched ports change state")
+                        Text("Get notified when watched ports change state or an automation fires")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

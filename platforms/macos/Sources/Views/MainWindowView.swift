@@ -6,6 +6,7 @@ struct MainWindowView: View {
     @Environment(SponsorManager.self) private var sponsorManager
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showKillAllConfirmation = false
+    @State private var showPalette = false
     @Default(.showInspector) private var showInspector
 
     /// The ports Kill All acts on: the visible list, running ones only
@@ -31,6 +32,9 @@ struct MainWindowView: View {
         .navigationSplitViewStyle(.balanced)
         .toolbar {
             toolbarContent
+        }
+        .sheet(isPresented: $showPalette) {
+            CommandPalette()
         }
         .onAppear {
             // Ensure app is properly activated for keyboard input
@@ -207,6 +211,14 @@ struct MainWindowView: View {
             .keyboardShortcut("r", modifiers: .command)
             .disabled(appState.isRefreshingManually)
             .help("Refresh port list (Cmd+R)")
+
+            Button {
+                showPalette = true
+            } label: {
+                Label("Commands", systemImage: "command")
+            }
+            .keyboardShortcut("k", modifiers: .command)
+            .help("Command palette (Cmd+K)")
 
             Button {
                 appState.selectedSidebarItem = .settings

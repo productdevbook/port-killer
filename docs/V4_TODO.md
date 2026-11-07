@@ -83,7 +83,7 @@ Designs for everything below are on the v4 Design canvas.
 - [ ] Linux: GTK4 / tray shell on `pkd`, replacing the Python GTK3 scanner
 - [x] Migration of v3 preferences: `pk migrate [--dry-run] [--from FILE]` reads the macOS app (`defaults export com.portkiller.app`), `%LOCALAPPDATA%\PortKiller\settings.json`, `~/.config/port-killer/config.json`. Favorites → `favorites`, watched ports → opened/closed notify rules, auto-kill → `every 1m` + process glob + uptime → kill (+ notify), refresh interval and hide-system → `[scan]`, Kubernetes forwards → routes (started when v3 auto-started them, else printed as `pk forward`). Fixed rule ids make it idempotent. v3 never stored webhooks or tunnels; per-type notifications and port names/notes are reported as not carried over. Tested on all three
 - [x] Share card renderer (1200×675 dark, 1080×1080 light) from a `CompareReport`: `portkiller_proto::card`, `pk compare … --card x.svg [--square]`, `pk card report.json`
-- [ ] Onboarding, command palette
+- [x] Onboarding, command palette (macOS): onboarding lists the v4 features (Services, Automations, Routes) and offers the background daemon switch; ⌘K palette jumps to any page and shows / kills (with the usual confirmation) / opens / shares any running port, every word of the query matching
 - [x] Notifications through `alert`: all three apps subscribe to `events` + `alerts`; a change refreshes at once, an automation's `notify` shows as a desktop notification (macOS UserNotifications, Windows tray balloon, Linux notify-send). Windows notifications were a stub that only wrote debug output; now real. Tested against real `pkd` on all three
 
 ## Release

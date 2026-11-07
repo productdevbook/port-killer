@@ -2,11 +2,11 @@ import SwiftUI
 
 struct OnboardingFeaturesStep: View {
     private let features: [(icon: String, title: String, description: String, color: Color)] = [
-        ("magnifyingglass", "Port Scanning", "See all listening ports in one place", .blue),
-        ("xmark.circle.fill", "Quick Kill", "Terminate processes with one click", .red),
-        ("star.fill", "Favorites", "Pin frequently used ports for quick access", .yellow),
-        ("eye.fill", "Watched Ports", "Get notifications when ports become active", .purple),
-        ("globe", "Cloudflare Tunnels", "Share local ports publicly", .orange),
+        ("square.stack.3d.up", "Services", "Every listening port, grouped by project, stopped as a whole", Theme.Colors.info),
+        ("xmark.circle.fill", "Quick Kill", "Terminate processes with one click", Theme.Colors.danger),
+        ("star.fill", "Favorites & Watched", "Pin ports, and hear when they open or close", Theme.Colors.favorite),
+        ("bolt.fill", "Automations", "Notify, kill idle servers or call a webhook, even with the app closed", Theme.Colors.statusWarning),
+        ("arrow.left.arrow.right", "Routes", "Share a port through Cloudflare, Tailscale or ngrok", Theme.Colors.statusSuccess),
     ]
 
     var body: some View {
