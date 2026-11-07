@@ -62,7 +62,7 @@ public sealed class PkdSubscription : IDisposable
         {
             await using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(500, _stop.Token);
-            var request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"subscribe\",\"params\":{\"topics\":[\"events\",\"alerts\"]}}\n";
+            var request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"subscribe\",\"params\":{\"topics\":[\"events\",\"alerts\",\"routes\"]}}\n";
             await pipe.WriteAsync(Encoding.UTF8.GetBytes(request), _stop.Token);
             await pipe.FlushAsync(_stop.Token);
             IsConnected = true;
@@ -79,6 +79,7 @@ public sealed class PkdSubscription : IDisposable
                 switch (message?["method"]?.GetValue<string>())
                 {
                     case "event":
+                    case "route":
                         Changed?.Invoke();
                         break;
                     case "alert":

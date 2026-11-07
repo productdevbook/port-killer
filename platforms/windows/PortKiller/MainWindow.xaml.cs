@@ -179,6 +179,8 @@ public partial class MainWindow : Window
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _viewModel.Search(SearchBox.Text);
+        if (DaemonPageShown)
+            RenderDaemonPage();
     }
 
     private void SidebarButton_Click(object sender, RoutedEventArgs e)
@@ -190,13 +192,21 @@ public partial class MainWindow : Window
                 _viewModel.SelectedSidebarItem = sidebarItem;
                 HeaderText.Text = sidebarItem.GetTitle();
                 
-                // Toggle between ports view and tunnels view
+                // Toggle between the ports, tunnels and pkd views
+                DaemonPanel.Visibility = Visibility.Collapsed;
                 if (sidebarItem == SidebarItem.CloudflareTunnels)
                 {
                     PortsPanel.Visibility = Visibility.Collapsed;
                     DetailPanel.Visibility = Visibility.Collapsed;
                     TunnelsPanel.Visibility = Visibility.Visible;
                     UpdateTunnelsUI();
+                }
+                else if (sidebarItem is SidebarItem.Services or SidebarItem.Routes or SidebarItem.Activity)
+                {
+                    PortsPanel.Visibility = Visibility.Collapsed;
+                    DetailPanel.Visibility = Visibility.Collapsed;
+                    TunnelsPanel.Visibility = Visibility.Collapsed;
+                    ShowDaemonPage(sidebarItem);
                 }
                 else
                 {

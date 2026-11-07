@@ -27,6 +27,9 @@ public partial class MainViewModel : ObservableObject
     
     private CancellationTokenSource? _refreshCancellation;
     private PkdSubscription? _daemonFeed;
+
+    /// <summary>pkd pushed a change (a port, a kill or a route); runs off the UI thread</summary>
+    public event Action? DaemonChanged;
     private Dictionary<int, bool> _previousPortStates = new();
 
     // Observable Properties
@@ -102,7 +105,11 @@ public partial class MainViewModel : ObservableObject
     private void StartDaemonFeed()
     {
         _daemonFeed = new PkdSubscription(PkdClient.DefaultPipeName());
-        _daemonFeed.Changed += () => _ = RefreshPortsAsync();
+        _daemonFeed.Changed += () =>
+        {
+            _ = RefreshPortsAsync();
+            DaemonChanged?.Invoke();
+        };
         // Hand favorites and watched ports over on every (re)connect
         _daemonFeed.Connected += DaemonAgent.ScheduleSync;
         _daemonFeed.Alert += (title, body) => _notifications.Notify(title, body);

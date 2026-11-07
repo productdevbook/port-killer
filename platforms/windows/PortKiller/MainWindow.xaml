@@ -262,8 +262,14 @@
                         </Border.BorderBrush>
                         <ScrollViewer VerticalScrollBarVisibility="Hidden" Margin="12">
                             <StackPanel>
+                                <!-- pkd Section -->
+                                <TextBlock Text="WORKSPACE" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,12,0,8"/>
+                                <Button Content="🧩  Services" Click="SidebarButton_Click" Tag="Services" Style="{StaticResource SidebarButton}"/>
+                                <Button Content="🔗  Routes" Click="SidebarButton_Click" Tag="Routes" Style="{StaticResource SidebarButton}"/>
+                                <Button Content="🕘  Activity" Click="SidebarButton_Click" Tag="Activity" Style="{StaticResource SidebarButton}"/>
+
                                 <!-- Categories Section -->
-                                <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,12,0,8"/>
+                                <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,24,0,8"/>
                                 <Button Content="📋  All Ports" Click="SidebarButton_Click" Tag="AllPorts" Style="{StaticResource SidebarButton}"/>
                                 <Button Content="⭐  Favorites" Click="SidebarButton_Click" Tag="Favorites" Style="{StaticResource SidebarButton}"/>
                                 <Button Content="👁  Watched" Click="SidebarButton_Click" Tag="Watched" Style="{StaticResource SidebarButton}"/>
@@ -604,6 +610,77 @@
                                 </StackPanel>
                             </ScrollViewer>
                         </Border>
+                    </Grid>
+
+                    <!-- pkd pages: Services, Routes, Activity (Hidden by Default) -->
+                    <Grid Grid.Column="0" Grid.ColumnSpan="2" x:Name="DaemonPanel" Background="#1E1E1E" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" BorderThickness="0,0,0,1" Padding="24,16" Background="#252525" BorderBrush="#353535">
+                            <Grid>
+                                <TextBlock x:Name="DaemonHeader" Text="Services" FontSize="20" FontWeight="SemiBold" Foreground="#E0E0E0" VerticalAlignment="Center"/>
+                                <StackPanel x:Name="ExposeForm" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+                                    <TextBox x:Name="ExposePortBox" Width="80" Margin="0,0,8,0" Padding="6,4" Background="#3A3A3A" Foreground="#E0E0E0" BorderThickness="0" VerticalContentAlignment="Center" ToolTip="Local port"/>
+                                    <ComboBox x:Name="ExposeViaCombo" Width="150" Margin="0,0,8,0" DisplayMemberPath="Value" SelectedValuePath="Key"/>
+                                    <Button Content="Expose" Click="Expose_Click" Style="{StaticResource OutlineButton}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,16">
+                            <ItemsControl x:Name="DaemonGroupsView">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,20">
+                                            <Grid Visibility="{Binding HasTitle, Converter={StaticResource BoolToVisibilityConverter}}" Margin="4,0,4,8">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#E0E0E0"/>
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#909090"
+                                                               Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                                <Button Content="{Binding Action}" Tag="{Binding Target}" Click="DaemonStop_Click"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernButton}"
+                                                        Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,10">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Title}" FontSize="14" Foreground="#E0E0E0" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#909090" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Badge}" FontSize="12" Foreground="#909090" VerticalAlignment="Center" Margin="12,0"
+                                                                               Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                    <Button Content="Copy" Tag="{Binding Copy}" Click="DaemonCopy_Click" Margin="0,0,8,0" Style="{StaticResource ModernButton}"
+                                                                            Visibility="{Binding HasCopy, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                    <Button Content="{Binding Action}" Tag="{Binding}" Click="DaemonRowAction_Click" Style="{StaticResource OutlineButton}"
+                                                                            Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <StackPanel Grid.Row="1" x:Name="DaemonEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" MaxWidth="420">
+                            <TextBlock x:Name="DaemonEmptyTitle" FontSize="18" FontWeight="SemiBold" Foreground="#E0E0E0" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="DaemonEmptyBody" FontSize="13" Foreground="#909090" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
+                        </StackPanel>
                     </Grid>
 
                     <!-- Cloudflare Tunnels Panel (Hidden by Default) -->

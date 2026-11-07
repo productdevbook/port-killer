@@ -81,7 +81,10 @@ public enum SidebarItem
     Other,
     KubernetesPortForward,
     CloudflareTunnels,
-    Settings
+    Settings,
+    Services,
+    Routes,
+    Activity
 }
 
 public static class SidebarItemExtensions
@@ -99,6 +102,9 @@ public static class SidebarItemExtensions
         SidebarItem.KubernetesPortForward => "K8s Port Forward",
         SidebarItem.CloudflareTunnels => "Cloudflare Tunnels",
         SidebarItem.Settings => "Settings",
+        SidebarItem.Services => "Services",
+        SidebarItem.Routes => "Routes",
+        SidebarItem.Activity => "Activity",
         _ => "Unknown"
     };
 
