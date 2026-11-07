@@ -104,7 +104,7 @@ nonisolated struct PKDClient: Sendable {
 
     // MARK: - Socket
 
-    private func connect() throws -> Int32 {
+    func connect() throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw PKDError.io("socket: \(errno)") }
 
@@ -141,7 +141,7 @@ nonisolated struct PKDClient: Sendable {
         return fd
     }
 
-    private func writeAll(_ fd: Int32, _ data: Data) throws {
+    func writeAll(_ fd: Int32, _ data: Data) throws {
         try data.withUnsafeBytes { raw in
             var sent = 0
             while sent < raw.count {
@@ -155,7 +155,7 @@ nonisolated struct PKDClient: Sendable {
         }
     }
 
-    private func readLine(_ fd: Int32, buffer: inout Data) throws -> Data {
+    func readLine(_ fd: Int32, buffer: inout Data) throws -> Data {
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
         while true {
             if let nl = buffer.firstIndex(of: UInt8(ascii: "\n")) {

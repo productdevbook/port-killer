@@ -100,6 +100,42 @@ struct PKDClientTests {
         try await Task.sleep(for: .milliseconds(500))
         #expect(!server.isRunning)
     }
+
+    @Test("Subscription hears pkd's events", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))
+    func subscription() async throws {
+        let socket = ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"]!
+        let heard = Heard()
+        let sub = PKDSubscription(topics: ["events"], socketPath: socket) { heard.add($0) }
+        defer { sub.stop() }
+        for _ in 0..<20 where !sub.isConnected {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(sub.isConnected)
+
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = ["-m", "http.server", "47628", "--bind", "127.0.0.1"]
+        server.standardOutput = FileHandle.nullDevice
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { if server.isRunning { server.terminate() } }
+
+        struct None: Encodable {}
+        let client = PKDClient(socketPath: socket)
+        for _ in 0..<20 where !heard.methods.contains("event") {
+            try await Task.sleep(for: .milliseconds(500))
+            let _: AnyDecodable = try client.call("scan.now", None())
+        }
+        #expect(heard.methods.first == "subscribed")
+        #expect(heard.methods.contains("event"))
+    }
+}
+
+private final class Heard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+    var methods: [String] { lock.withLock { list } }
+    func add(_ m: String) { lock.withLock { list.append(m) } }
 }
 
 /// Accepts any JSON result we don't care to read

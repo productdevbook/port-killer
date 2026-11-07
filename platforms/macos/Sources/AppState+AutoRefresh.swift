@@ -16,7 +16,9 @@ extension AppState {
             var unchangedCycles = 0
             _ = await self.refresh()
             while !Task.isCancelled {
-                let baseInterval = max(1, Defaults[.refreshInterval])
+                // With pkd pushing changes, polling is only a safety net
+                let pushed = self.daemonEvents?.isConnected == true
+                let baseInterval = pushed ? 15 : max(1, Defaults[.refreshInterval])
                 let delaySeconds = self.adaptiveRefreshDelay(baseInterval: baseInterval, unchangedCycles: unchangedCycles)
                 try? await Task.sleep(for: .seconds(delaySeconds))
                 guard !Task.isCancelled else { break }

@@ -271,6 +271,8 @@ final class AppState {
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     /// Coalesces concurrent refresh requests into a single follow-up scan.
     @ObservationIgnored var hasPendingRefreshRequest = false
+    /// pkd's activity feed: a port opening, closing or being killed refreshes at once
+    @ObservationIgnored var daemonEvents: PKDSubscription?
 
     // MARK: - Initialization
 
@@ -291,9 +293,15 @@ final class AppState {
 
         setupKeyboardShortcuts()
         startAutoRefresh()
+        if scanner is DaemonPortScanner {
+            daemonEvents = PKDSubscription(topics: ["events"]) { [weak self] _ in
+                Task { @MainActor in await self?.refresh() }
+            }
+        }
     }
 
     deinit {
         refreshTask?.cancel()
+        daemonEvents?.stop()
     }
 }

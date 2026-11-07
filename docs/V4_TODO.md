@@ -57,7 +57,8 @@ Designs for everything below are on the v4 Design canvas.
 
 - [ ] macOS: move the SwiftUI app onto `pkd` (menu-bar popover = Services, window = All ports / Routes / Automations / Activity / Settings, detail page, compare + share card)
   - [x] Step 1: `PKDClient` (JSON-RPC over the Unix socket, same path rules as `pkd`) and `DaemonPortScanner` behind `PortScannerProtocol`: ports and kills go through `pkd` when it runs (kills land in the activity log as "menu bar"), the in-app scanner otherwise. Swift tests decode real `ports.list` output and kill through a live `pkd`
-  - [ ] Next: live updates via `subscribe` instead of polling; Services / Routes / Activity from `pkd`; replace the app's own tunnel and port-forward managers with routes
+  - [x] Live updates: `PKDSubscription` listens to `events` and refreshes at once; polling drops to a 15 s safety net while it is attached
+  - [ ] Next: Services / Routes / Activity from `pkd`; replace the app's own tunnel and port-forward managers with routes
 - [ ] macOS v3 bugs to not carry over: Kill All ignoring filters, Force Kill calling normal kill, unwired ⌘R/T/K, "Show Window" opening a missing sponsors window, no UI for `refreshInterval`, duplicated K8s UI, ~530 raw spacing / ~160 raw colors bypassing tokens
 - [ ] Windows: WinUI shell on `pkd` (current app is WPF/.NET 9; README wrongly says WinUI 3)
 - [ ] Linux: GTK4 / tray shell on `pkd`, replacing the Python GTK3 scanner
