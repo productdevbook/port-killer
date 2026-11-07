@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -68,7 +69,34 @@ public static class DaemonAgent
         }
     });
 
-    private static async Task<bool> PkAsync(params string[] args)
+    /// <summary>
+    /// Whether the privileged helper is installed (<c>pk helper status</c>).
+    /// On Windows it lets pkd count bytes per port.
+    /// </summary>
+    public static async Task<bool> HelperInstalledAsync()
+    {
+        if (!IsBundled)
+            return false;
+        var (ok, output) = await RunAsync(["helper", "status", "--json"]);
+        if (!ok)
+            return false;
+        try
+        {
+            return System.Text.Json.JsonDocument.Parse(output).RootElement.GetProperty("installed").GetBoolean();
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Install or remove the helper; the app runs as administrator, which this needs</summary>
+    public static Task<bool> SetHelperAsync(bool install) =>
+        PkAsync("helper", install ? "install" : "uninstall");
+
+    private static async Task<bool> PkAsync(params string[] args) => (await RunAsync(args)).Ok;
+
+    private static async Task<(bool Ok, string Output)> RunAsync(string[] args)
     {
         var start = new ProcessStartInfo(Pk)
         {
@@ -83,18 +111,18 @@ public static class DaemonAgent
         {
             using var p = Process.Start(start);
             if (p is null)
-                return false;
+                return (false, "");
             var err = p.StandardError.ReadToEndAsync();
-            await p.StandardOutput.ReadToEndAsync();
+            var output = await p.StandardOutput.ReadToEndAsync();
             await p.WaitForExitAsync();
             if (p.ExitCode != 0)
                 Debug.WriteLine($"pk {string.Join(' ', args)} failed: {await err}");
-            return p.ExitCode == 0;
+            return (p.ExitCode == 0, output);
         }
         catch (Exception e)
         {
             Debug.WriteLine($"pk {string.Join(' ', args)}: {e.Message}");
-            return false;
+            return (false, "");
         }
     }
 }

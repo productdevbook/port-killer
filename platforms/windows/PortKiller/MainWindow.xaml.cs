@@ -75,6 +75,25 @@ public partial class MainWindow : Window
 
         contextMenu.Items.Add(new Separator());
 
+        // The privileged helper: pkd counts bytes per port only through it
+        if (PortKiller.Services.DaemonAgent.IsBundled)
+        {
+            var helperItem = new MenuItem { Header = "Count Traffic per Port", IsCheckable = true };
+            helperItem.Click += async (_, _) =>
+            {
+                var want = helperItem.IsChecked;
+                helperItem.IsEnabled = false;
+                var ok = await PortKiller.Services.DaemonAgent.SetHelperAsync(want);
+                helperItem.IsChecked = await PortKiller.Services.DaemonAgent.HelperInstalledAsync();
+                helperItem.IsEnabled = true;
+                if (!ok)
+                    MessageBox.Show(this, $"Could not {(want ? "install" : "remove")} the helper.", "PortKiller", MessageBoxButton.OK, MessageBoxImage.Warning);
+            };
+            contextMenu.Opened += async (_, _) =>
+                helperItem.IsChecked = await PortKiller.Services.DaemonAgent.HelperInstalledAsync();
+            contextMenu.Items.Add(helperItem);
+        }
+
         var settingsItem = new MenuItem { Header = "⚙  Settings" };
         settingsItem.Click += TraySettings_Click;
         contextMenu.Items.Add(settingsItem);
