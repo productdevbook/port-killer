@@ -44,6 +44,24 @@ struct PKDClientTests {
         #expect(any.id != v6.id)
     }
 
+    @Test("Decodes activity events and who caused them")
+    func decodesEvents() throws {
+        let json = #"""
+        [{"id": 7, "at": 1794038083123, "kind": "killed", "port": 3000, "pid": 412, "process": "node", "project_id": null, "text": "stopped node (412)", "actor": {"type": "user", "name": "menu bar"}},
+         {"id": 6, "at": 1794038080000, "kind": "opened", "port": 3000, "pid": null, "process": null, "project_id": null, "text": "node opened 3000", "actor": {"type": "system"}},
+         {"id": 5, "at": 1794038070000, "kind": "rule", "port": null, "pid": null, "process": null, "project_id": null, "text": "notified", "actor": {"type": "automation", "name": "Watch 3000"}}]
+        """#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let events = try decoder.decode([PKDEvent].self, from: Data(json.utf8))
+        #expect(events.map(\.actorLabel) == ["via menu bar", nil, "rule Watch 3000"])
+        #expect(events[0].date.timeIntervalSince1970 == 1794038083.123)
+        #expect(ActivityView.Kind.kills.includes(events[0]))
+        #expect(ActivityView.Kind.ports.includes(events[1]))
+        #expect(ActivityView.Kind.automations.includes(events[2]))
+        #expect(!ActivityView.Kind.kills.includes(events[1]))
+    }
+
     @Test("Socket path follows pkd's rules")
     func socketPath() {
         #expect(PKDClient.defaultSocketPath(environment: ["PORTKILLER_SOCKET": "/tmp/x.sock"]) == "/tmp/x.sock")
@@ -99,6 +117,10 @@ struct PKDClientTests {
         #expect(await scanner.killProcessGracefully(pid: port.pid))
         try await Task.sleep(for: .milliseconds(500))
         #expect(!server.isRunning)
+
+        // The kill is in the activity log, credited to the app
+        let events: [PKDEvent] = try client.call("events.list", PKDEventsQuery(limit: 20))
+        #expect(events.contains { $0.kind == "killed" && $0.pid == port.pid && $0.actorLabel == "via menu bar" })
     }
 
     @Test("Subscription hears pkd's events", .enabled(if: ProcessInfo.processInfo.environment["PKD_TEST_SOCKET"] != nil))

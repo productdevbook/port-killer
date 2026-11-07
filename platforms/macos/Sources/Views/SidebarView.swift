@@ -18,6 +18,11 @@ struct SidebarView: View {
 
                 // Watched row with add button
                 watchedRow
+
+                if appState.activityAvailable {
+                    Label(SidebarItem.activity.title, systemImage: SidebarItem.activity.icon)
+                        .tag(SidebarItem.activity)
+                }
             }
 
             Section("Networking") {

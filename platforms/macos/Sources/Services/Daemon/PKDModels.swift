@@ -88,3 +88,39 @@ nonisolated struct PKDAlert: Decodable, Sendable, Equatable {
     let body: String
     let port: Int?
 }
+
+/// One line of pkd's activity log (`events.list`)
+nonisolated struct PKDEvent: Decodable, Sendable, Equatable, Identifiable {
+    /// Who caused it: the scanner, a person through a shell, or an automation
+    struct Actor: Decodable, Sendable, Equatable {
+        let type: String
+        let name: String?
+    }
+
+    let id: Int
+    /// Unix time in milliseconds
+    let at: Int64
+    let kind: String
+    let port: Int?
+    let pid: Int?
+    let process: String?
+    let text: String
+    let actor: Actor
+
+    var date: Date {
+        Date(timeIntervalSince1970: TimeInterval(at) / 1000)
+    }
+
+    /// "via menu bar", "rule Kill 3000", or nothing for what the scanner saw
+    var actorLabel: String? {
+        switch actor.type {
+        case "user": actor.name.map { "via \($0)" }
+        case "automation": actor.name.map { "rule \($0)" }
+        default: nil
+        }
+    }
+}
+
+nonisolated struct PKDEventsQuery: Encodable, Sendable {
+    var limit = 200
+}

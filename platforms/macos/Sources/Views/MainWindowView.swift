@@ -72,7 +72,7 @@ struct MainWindowView: View {
 
     /// Pages that have something to show in the inspector pane
     private var hasInspector: Bool {
-        appState.selectedSidebarItem != .settings && appState.selectedSidebarItem != .sponsors
+        ![.settings, .sponsors, .activity].contains(appState.selectedSidebarItem)
     }
 
     /// Persisted inspector visibility, forced hidden on pages without inspector content
@@ -108,6 +108,11 @@ struct MainWindowView: View {
                 .id("cloudflare-tunnels")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
+        case .activity:
+            ActivityView()
+                .id("activity")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationSplitViewColumnWidth(min: 400, ideal: 600, max: .infinity)
         default:
             VStack(spacing: 0) {
                 PortTableView()
@@ -120,7 +125,7 @@ struct MainWindowView: View {
 
     @ViewBuilder
     private var detailView: some View {
-        if appState.selectedSidebarItem == .settings || appState.selectedSidebarItem == .sponsors {
+        if !hasInspector {
             EmptyView()
         } else if appState.selectedSidebarItem == .kubernetesPortForward {
             ConnectionLogPanel(connection: appState.selectedPortForwardConnection)

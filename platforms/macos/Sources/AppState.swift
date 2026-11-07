@@ -105,6 +105,11 @@ final class AppState {
     /// Currently selected sidebar item (affects which ports are shown)
     var selectedSidebarItem: SidebarItem = .allPorts
 
+    /// pkd's activity log, newest first
+    var activity: [PKDEvent] = []
+    /// Whether pkd answered the last activity load (shows the Activity page)
+    var activityAvailable = false
+
     /// ID of the currently selected port in the detail view
     var selectedPortID: String? = nil
 
@@ -187,7 +192,7 @@ final class AppState {
         var result: [PortInfo]
 
         switch selectedSidebarItem {
-        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels:
+        case .allPorts, .settings, .sponsors, .kubernetesPortForward, .cloudflareTunnels, .activity:
             result = ports
         case .favorites:
             var activePorts = Set<Int>()
@@ -315,9 +320,13 @@ final class AppState {
                     Task { @MainActor in
                         self?.daemonSync.schedule()
                         await self?.refresh()
+                        await self?.refreshActivity()
                     }
                 } else {
-                    Task { @MainActor in await self?.refresh() }
+                    Task { @MainActor in
+                        await self?.refresh()
+                        await self?.refreshActivity()
+                    }
                 }
             }
             daemonSync.start()

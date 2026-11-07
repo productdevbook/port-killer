@@ -66,7 +66,8 @@ Designs for everything below are on the v4 Design canvas.
   - [x] Live updates: `PKDSubscription` listens to `events` and refreshes at once; polling drops to a 15 s safety net while it is attached
   - [x] Windows and Linux apps: `PkdClient` (named pipe) / `src/pkd.py` (Unix socket) behind the existing scanner and killer, falling back to in-process scanning. Tested against real `pkd` on both VMs: ports listed, kills land in the activity log as "tray"
   - [x] A kill `pkd` received is never redone locally: only "could not connect" falls back; a timeout after sending counts as failed (kill waits up to 15 s, graceful takes up to 2.5 s per process)
-  - [ ] Next: Services / Routes / Activity from `pkd`; replace the app's own tunnel and port-forward managers with routes
+  - [x] Activity page: sidebar entry (shown once `pkd` answers) listing `events.list`, newest first, reloaded on every pushed event; filter by kind (ports / kills / automations / routes) or text; who caused it ("via menu bar", "rule …"). Swift tests decode the wire shape and find a live kill credited to "menu bar"
+  - [ ] Next: Services / Routes from `pkd`; replace the app's own tunnel and port-forward managers with routes
 - [ ] macOS v3 bugs to not carry over: Kill All ignoring filters, Force Kill calling normal kill, unwired ⌘R/T/K, "Show Window" opening a missing sponsors window, no UI for `refreshInterval`, duplicated K8s UI, ~530 raw spacing / ~160 raw colors bypassing tokens
   - [x] Fixed in the current app: Kill All acts on the visible list (filters, search, hidden system processes) and each process once, in the window and the menu bar; Force Kill sends SIGKILL; the menu bar's ⌘ labels (R, T, K, O, ',', Q) now work as keys. Swift tests cover both kill paths
   - [x] `refreshInterval` has a picker in Settings → General
