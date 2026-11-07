@@ -20,6 +20,7 @@ use portkiller_proto::{
     Subscribe, Topic, methods as m,
 };
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(
@@ -98,6 +99,22 @@ enum Command {
         /// Print a Markdown table, ready to paste
         #[arg(long)]
         markdown: bool,
+        /// Also draw a share card (SVG) to this file
+        #[arg(long, value_name = "FILE")]
+        card: Option<PathBuf>,
+        /// Square light card (1080×1080) instead of the wide dark one
+        #[arg(long, requires = "card")]
+        square: bool,
+    },
+    /// Draw a share card from a saved `pk compare --json` report
+    Card {
+        report: PathBuf,
+        /// Where to write the SVG (default: next to the report)
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// Square light card (1080×1080) instead of the wide dark one
+        #[arg(long)]
+        square: bool,
     },
     /// Make a local port reachable from elsewhere
     Expose {
@@ -242,7 +259,18 @@ async fn run(cli: Cli) -> Result<()> {
             ports,
             duration,
             markdown,
-        } => compare(ports, &duration, markdown, json).await,
+            card,
+            square,
+        } => compare(ports, &duration, markdown, json, card.map(|c| (c, square))).await,
+        Command::Card {
+            report,
+            out,
+            square,
+        } => {
+            let r: CompareReport = serde_json::from_slice(&std::fs::read(&report)?)?;
+            let out = out.unwrap_or_else(|| report.with_extension("svg"));
+            write_card(&r, &out, square)
+        }
         Command::Expose {
             port,
             via,
@@ -753,7 +781,13 @@ fn spark(values: impl Iterator<Item = f64>) -> String {
 
 // ---- compare --------------------------------------------------------------
 
-async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) -> Result<()> {
+async fn compare(
+    ports: Vec<u16>,
+    duration: &str,
+    markdown: bool,
+    json: bool,
+    card: Option<(PathBuf, bool)>,
+) -> Result<()> {
     let ms = parse_duration(duration).map_err(anyhow::Error::msg)?;
     let mut caller = daemon().await?;
     let started = now_ms();
@@ -813,6 +847,9 @@ async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) ->
         eprint!("{}", "\x1b[1A\x1b[2K".repeat(drawn));
     }
     let report = watch.await??;
+    if let Some((path, square)) = &card {
+        write_card(&report, path, *square)?;
+    }
 
     if json {
         return print_json(&report);
@@ -846,8 +883,35 @@ async fn compare(ports: Vec<u16>, duration: &str, markdown: bool, json: bool) ->
     }
     println!(
         "{}",
-        muted("Share it: pk compare … --markdown, or open Compare in the app for a card.")
+        muted("Share it: pk compare … --markdown or --card card.svg")
     );
+    Ok(())
+}
+
+fn write_card(report: &CompareReport, path: &std::path::Path, square: bool) -> Result<()> {
+    use portkiller_proto::card;
+    let layout = if square {
+        card::Layout::Square
+    } else {
+        card::Layout::Wide
+    };
+    let os = match std::env::consts::OS {
+        "macos" => "macOS",
+        "linux" => "Linux",
+        "windows" => "Windows",
+        other => other,
+    };
+    let date = jiff::Timestamp::from_millisecond(report.until as i64)
+        .map(|t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%-d %b %Y")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let footer = format!("{os} {} · {date}", std::env::consts::ARCH);
+    let svg = card::render(report, layout, &footer).map_err(anyhow::Error::msg)?;
+    std::fs::write(path, svg)?;
+    eprintln!("{} {}", muted("card"), path.display());
     Ok(())
 }
 

@@ -9,6 +9,7 @@
 //! connection: `event` with an [`Event`](portkiller_core::Event) and
 //! `inventory` with an [`Inventory`](portkiller_core::Inventory).
 
+pub mod card;
 pub mod endpoint;
 pub mod methods;
 pub mod remote;
