@@ -1,3 +1,6 @@
+import functools
+import os
+import subprocess
 import sys
 import threading
 import gi
@@ -22,6 +25,17 @@ from ..scanner import PortScanner
 from ..services.cloudflare import cloudflare_service
 from ..services.k8s import k8s_service
 from ..services.clipboard import copy_to_clipboard, notify
+from .. import pkd
+
+
+@functools.cache
+def gtk4_window_available():
+    """GTK4 and libadwaita can be loaded (in another process: not this one's GTK3)"""
+    probe = "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1'); from gi.repository import Adw"
+    try:
+        return subprocess.run([sys.executable, "-c", probe], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 APPINDICATOR_ID = 'portkiller'
 
@@ -219,6 +233,17 @@ class PortKillerTrayApp:
         self.menu.show_all()
 
     def open_main_window(self):
+        # The GTK4 window (Services, Ports, Routes, Activity from pkd) runs
+        # as its own process; a second launch just raises it. Without GTK4,
+        # libadwaita or pkd, the GTK3 browser below is the fallback.
+        try:
+            daemon_up = pkd.call("daemon.status") is not None
+        except pkd.PkdError:
+            daemon_up = False
+        if daemon_up and gtk4_window_available():
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            subprocess.Popen([sys.executable, "-m", "src.gtk4"], cwd=root, start_new_session=True)
+            return
         # Created lazily and reused so window state (search, expanded rows)
         # survives between openings.
         if self.window is None:

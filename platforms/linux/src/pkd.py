@@ -119,12 +119,15 @@ class Subscription:
     """
     A long-lived connection to pkd on a background thread. on_change() runs
     when a port opens, closes or is killed (and after every reconnect),
-    on_alert(title, body) when one of pkd's automations notifies. Both run
+    on_alert(title, body) when one of pkd's automations notifies; with the
+    "routes" topic, a route changing state counts as a change too. Both run
     on that thread; GTK callers hop back with GLib.idle_add.
     """
 
-    def __init__(self, on_change, on_alert, path=None, on_connect=None):
+    def __init__(self, on_change, on_alert, path=None, on_connect=None,
+                 topics=("events", "alerts")):
         self.on_change = on_change
+        self.topics = list(topics)
         self.on_alert = on_alert
         self.on_connect = on_connect
         self.path = path
@@ -162,7 +165,7 @@ class Subscription:
         with sock:
             try:
                 request = {"jsonrpc": "2.0", "id": 1, "method": "subscribe",
-                           "params": {"topics": ["events", "alerts"]}}
+                           "params": {"topics": self.topics}}
                 sock.sendall((json.dumps(request) + "\n").encode())
                 # Idle until pkd pushes something
                 sock.settimeout(None)
@@ -175,7 +178,7 @@ class Subscription:
                         continue
                     message = json.loads(line)
                     method = message.get("method")
-                    if method == "event":
+                    if method in ("event", "route"):
                         self.on_change()
                     elif method == "alert":
                         params = message.get("params") or {}
