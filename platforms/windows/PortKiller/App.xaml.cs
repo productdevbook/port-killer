@@ -9,6 +9,13 @@ public partial class App : Application
 {
     public static IServiceProvider Services { get; private set; } = null!;
 
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        // Before the first window is created: tokens follow the Windows light/dark setting
+        Helpers.ThemeManager.Start();
+        base.OnStartup(e);
+    }
+
     public App()
     {
         // Add global exception handling
