@@ -33,7 +33,6 @@ struct MainWindowView: View {
                 }
         }
         .navigationSplitViewStyle(.balanced)
-        .frame(minWidth: UIConstants.MainWindow.minWidth, minHeight: UIConstants.MainWindow.minHeight)
         .background(WindowReader(window: $window))
         .onChange(of: inspectorBinding.wrappedValue) { _, shown in
             inspectorChanged(shown: shown)
@@ -98,24 +97,28 @@ struct MainWindowView: View {
     }
 
     /// The sidebar opens inside the window, but SwiftUI widens the window
-    /// for the inspector when it doesn't fit; give that width back when the
-    /// inspector closes, unless the user has resized the window since
+    /// for the inspector when it doesn't fit, and widens it again when the
+    /// inspector closes. Put the width back on close, unless the user has
+    /// resized the window since
     private func inspectorChanged(shown: Bool) {
         guard let window else { return }
         if shown {
             let before = window.frame.width
             inspectorGrowth = nil
             // The widening is animated; read the width once it settled
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 let after = window.frame.width
                 if after > before + 1 { inspectorGrowth = (before, after) }
             }
         } else if let growth = inspectorGrowth {
             inspectorGrowth = nil
-            guard abs(window.frame.width - growth.after) < 1 else { return }
-            var frame = window.frame
-            frame.size.width = growth.before
-            window.setFrame(frame, display: true, animate: true)
+            guard abs(window.frame.width - growth.after) < 2 else { return }
+            // After SwiftUI's own resize for the closing inspector
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                var frame = window.frame
+                frame.size.width = growth.before
+                window.setFrame(frame, display: true, animate: true)
+            }
         }
     }
 
