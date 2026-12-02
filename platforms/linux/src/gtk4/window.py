@@ -117,7 +117,7 @@ class Page(Gtk.ScrolledWindow):
 
     def __init__(self, empty_title, empty_body, icon):
         super().__init__(vexpand=True)
-        self.clamp = Adw.Clamp(maximum_size=980, margin_top=4, margin_bottom=24,
+        self.clamp = Adw.Clamp(maximum_size=980, tightening_threshold=980, margin_top=4, margin_bottom=24,
                                margin_start=22, margin_end=22)
         self.column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         self.clamp.set_child(self.column)
@@ -288,12 +288,12 @@ class Window(Adw.ApplicationWindow):
                 head.append(stop_all)
             box.append(head)
             for i, s in enumerate(services):
-                text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=230, valign=Gtk.Align.CENTER)
                 text.append(label(s["name"], "pk-row-title", ellipsize=3))
                 sub = model.service_sub(s)
                 if sub:
                     text.append(label(sub, "pk-row-sub", ellipsize=3))
-                chips = hbox(4, valign=Gtk.Align.CENTER)
+                chips = hbox(4, hexpand=True, valign=Gtk.Align.CENTER)
                 for port in s.get("ports", []):
                     for kind, text_ in chips_by_port.get(port, []):
                         chips.append(chip(text_, kind))
