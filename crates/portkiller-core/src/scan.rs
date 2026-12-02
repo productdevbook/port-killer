@@ -343,10 +343,15 @@ mod tests {
         let mut scanner = Scanner::new(ScanOptions::default()).unwrap();
         // Three short-lived processes, each scanned while it existed, then gone
         for _ in 0..3 {
-            let mut child = std::process::Command::new("sleep")
-                .arg("30")
-                .spawn()
-                .unwrap();
+            let mut child = if cfg!(windows) {
+                std::process::Command::new("ping")
+                    .args(["-n", "30", "127.0.0.1"])
+                    .stdout(std::process::Stdio::null())
+                    .spawn()
+            } else {
+                std::process::Command::new("sleep").arg("30").spawn()
+            }
+            .unwrap();
             let pid = child.id();
             scanner.processes(&HashSet::from([pid]));
             child.kill().unwrap();

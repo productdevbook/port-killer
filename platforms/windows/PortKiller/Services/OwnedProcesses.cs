@@ -73,6 +73,11 @@ public sealed class OwnedProcesses
             change(entries);
             try
             {
+                if (entries.Count == 0)
+                {
+                    File.Delete(_file);
+                    return;
+                }
                 Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
                 File.WriteAllText(_file, JsonSerializer.Serialize(entries));
             }
