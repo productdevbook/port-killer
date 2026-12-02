@@ -55,6 +55,8 @@ ports.
 
 ### Changed
 
+- macOS: the menu bar icon is the plug alone; the X over it read as
+  disabled (#50). The app icon is unchanged.
 - System processes are recognized by executable path and owner, not just by
   name, and are hidden unless you ask for them.
 - Ephemeral ports that open and close within moments no longer flood the
