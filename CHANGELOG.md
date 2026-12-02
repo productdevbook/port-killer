@@ -68,6 +68,12 @@ ports.
   on the machine when they opened, quit or cleaned up, including ones started
   by hand, by other tools or by `pkd` (#131). They now stop only the
   processes they started.
+- All three apps now follow the v4 design: shared light and dark color
+  tokens, project cards, route chips (local / public / tailnet / cluster),
+  status dot + word, monospace ports, activity badges. Windows drops v3's
+  fixed dark theme and follows the Windows app theme; the tray flyout (Windows),
+  menu bar popover (macOS) and tray menu (Linux) list services by project
+  when pkd runs. Linux's GTK4 window gets a sidebar.
 - macOS: the build no longer patches KeyboardShortcuts' sources when the
   toolchain's resource lookup already works from an app bundle (#37).
 - macOS: the window grew each time the inspector opened and never shrank
