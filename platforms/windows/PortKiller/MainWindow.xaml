@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:tb="http://www.hardcodet.net/taskbar"
         xmlns:helpers="clr-namespace:PortKiller.Helpers"
         mc:Ignorable="d"
-        Title="PortKiller" 
-        Height="700" Width="1200"
+        Title="PortKiller"
+        Height="720" Width="1200"
+        MinHeight="480" MinWidth="860"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
@@ -15,421 +15,364 @@
         ResizeMode="CanResize"
         ShowInTaskbar="True"
         Visibility="Visible"
+        FontFamily="{DynamicResource UiFont}"
+        FontSize="13"
+        TextElement.Foreground="{DynamicResource InkBrush}"
         Loaded="Window_Loaded">
 
     <Window.Resources>
-        <!-- Boolean to Visibility Converter -->
-        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <helpers:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
 
-        <!-- Modern Card Style -->
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="#2B2B2B"/>
-            <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="16"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect Color="Black" BlurRadius="15" ShadowDepth="4" Opacity="0.15"/>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#323232"/>
-                    <Setter Property="BorderBrush" Value="#3FFFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
+        <!-- Section label in the sidebar -->
+        <Style x:Key="NavLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+            <Setter Property="Margin" Value="10,18,0,6"/>
+            <Setter Property="FontSize" Value="11"/>
         </Style>
 
-        <!-- Window Control Button Style -->
-        <Style x:Key="WindowControlButton" TargetType="Button">
+        <!-- A chip with its optional arrow -->
+        <DataTemplate x:Key="ChipTemplate">
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource ChipBorder}" Margin="0,0,4,2">
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource ChipText}"/>
+                </Border>
+                <TextBlock Text="→" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,4,2">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Arrow}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Row hover for the daemon pages -->
+        <Style x:Key="DaemonRowBorder" TargetType="Border">
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#A0A0A0"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#1FFFFFFF"/>
-                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Close Button Style -->
-        <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource WindowControlButton}">
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E81123"/>
-                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Modern Button Style -->
-        <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#E0E0E0"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" 
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#20FFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Dark Sidebar Button Style -->
-        <Style x:Key="SidebarButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#909090"/>
-            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" 
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}"
-                                Margin="8,2">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#15FFFFFF"/>
-                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
-        
-        <!-- Outline Button Style -->
-        <Style x:Key="OutlineButton" TargetType="Button">
+
+        <!-- Services page: dot, name and sub, :port, route chips, uptime, Stop -->
+        <DataTemplate x:Key="ServiceRowTemplate">
+            <Border Style="{StaticResource DaemonRowBorder}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="2*" MinWidth="160"/>
+                        <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="64"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Style="{StaticResource StatusDot}" HorizontalAlignment="Left"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Meta}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Port}" Style="{StaticResource Text.Mono}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <ItemsControl Grid.Column="3" ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ChipTemplate}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Grid.Column="4" Text="{Binding Meta}" Style="{StaticResource Text.MonoMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <Button Grid.Column="5" Content="{Binding Action}" Tag="{Binding}" Click="DaemonRowAction_Click" Margin="14,0,0,0"
+                            Style="{StaticResource Btn.Secondary}"
+                            Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Routes page: dot, local → provider → address, state, Copy, Stop -->
+        <DataTemplate x:Key="RouteRowTemplate">
+            <Border Style="{StaticResource DaemonRowBorder}" Padding="16,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="2*" MinWidth="120"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Style="{StaticResource StatusDot}" HorizontalAlignment="Left"/>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ChipTemplate}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Grid.Column="2" Text="{Binding Subtitle}" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Margin="12,0"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Copy" Tag="{Binding Copy}" Click="DaemonCopy_Click" Margin="0,0,8,0" Style="{StaticResource Btn.Secondary}"
+                                Visibility="{Binding HasCopy, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <Button Content="{Binding Action}" Tag="{Binding}" Click="DaemonRowAction_Click" Style="{StaticResource Btn.Destructive}"
+                                Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Activity page: time, kind badge, text, who -->
+        <DataTemplate x:Key="EventRowTemplate">
+            <Border Style="{StaticResource DaemonRowBorder}" Padding="16,11">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Meta}" Style="{StaticResource Text.MonoMuted}" VerticalAlignment="Center"/>
+                    <Border Grid.Column="1" Style="{StaticResource BadgeBorder}" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding Kind}" Style="{StaticResource BadgeText}"/>
+                    </Border>
+                    <TextBlock Grid.Column="2" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="3" Text="{Binding By}" Style="{StaticResource Text.Meta}" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Anything else -->
+        <DataTemplate x:Key="PlainRowTemplate">
+            <Border Style="{StaticResource DaemonRowBorder}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Text.Meta}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{Binding Action}" Tag="{Binding}" Click="DaemonRowAction_Click"
+                            Style="{StaticResource Btn.Secondary}"
+                            Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <helpers:DaemonRowTemplateSelector x:Key="DaemonRowSelector"
+                                           Service="{StaticResource ServiceRowTemplate}"
+                                           Route="{StaticResource RouteRowTemplate}"
+                                           Event="{StaticResource EventRowTemplate}"
+                                           Plain="{StaticResource PlainRowTemplate}"/>
+
+        <!-- Tunnel status dot -->
+        <Style x:Key="TunnelDot" TargetType="Ellipse" BasedOn="{StaticResource StatusDot}">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Height" Value="10"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Active">
+                    <Setter Property="Fill" Value="{DynamicResource UpBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Starting">
+                    <Setter Property="Fill" Value="{DynamicResource WarnBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Stopping">
+                    <Setter Property="Fill" Value="{DynamicResource WarnBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Error">
+                    <Setter Property="Fill" Value="{DynamicResource DownBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Row of the ports table -->
+        <Style x:Key="PortRowBorder" TargetType="Border">
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#30FFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="#E0E0E0"/>
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,9"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" 
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#10FFFFFF"/>
-                    <Setter Property="BorderBrush" Value="#50FFFFFF"/>
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
-
-        <!-- Modern Search TextBox Style -->
-        <Style x:Key="ModernTextBox" TargetType="TextBox">
-            <Setter Property="Background" Value="#15FFFFFF"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,8"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="CaretBrush" Value="#FFFFFF"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Border Background="{TemplateBinding Background}" 
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsFocused" Value="True">
-                                <Setter Property="Background" Value="#20FFFFFF"/>
-                                <Setter Property="BorderBrush" Value="#30FFFFFF"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#20FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Invisible ScrollViewer Style (hides scrollbar but keeps scroll functionality) -->
-        <Style x:Key="InvisibleScrollViewer" TargetType="ScrollViewer">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollViewer">
-                        <Grid>
-                            <ScrollContentPresenter />
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        
-        <!-- System Tray Icon (created in code-behind) -->
     </Window.Resources>
 
-    <!-- Main Container with Transparent Area for Blur -->
-    <Border Background="Transparent" CornerRadius="16">
-        <Border.Effect>
-            <DropShadowEffect Color="#50000000" BlurRadius="40" ShadowDepth="10" Direction="270" Opacity="0.3"/>
-        </Border.Effect>
-
+    <Border Background="{DynamicResource GroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
         <Grid>
-            <!-- Background layer: Solid for right side, transparent for sidebar -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="240"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <!-- Left sidebar area: Transparent for blur -->
-                <Border Grid.Column="0" Background="Transparent"/>
-                <!-- Right content area: Solid background -->
-                <Border Grid.Column="1" Background="#1A1A1A" CornerRadius="0,16,16,0"/>
-            </Grid>
-            
-            <!-- Content on top of background -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="240"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="224"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-                <!-- Left Sidebar (Transparent Blur) -->
-                <Grid Grid.Column="0">
+            <!-- Sidebar -->
+            <Border Grid.Column="0" x:Name="SidebarBorder" Background="{DynamicResource SidebarBrush}" CornerRadius="9,0,0,9">
+                <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="50"/>
+                        <RowDefinition Height="56"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- App Title (Draggable) -->
                     <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                         <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="PortKiller" FontSize="15" FontWeight="SemiBold" Foreground="#E0E0E0" VerticalAlignment="Center"/>
+                            <Border Width="22" Height="22" CornerRadius="7" Background="{DynamicResource BrandBrush}" Margin="0,0,10,0">
+                                <Ellipse Width="8" Height="8" Fill="{DynamicResource BrandInkBrush}"/>
+                            </Border>
+                            <TextBlock Text="PortKiller" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- Sidebar Links -->
-                    <Border Grid.Row="1" BorderThickness="0,0,1,0" CornerRadius="0,0,0,16" x:Name="SidebarBorder">
-                        <Border.Background>
-                            <SolidColorBrush Color="#20000000" Opacity="0.5"/>
-                        </Border.Background>
-                        <Border.BorderBrush>
-                            <SolidColorBrush Color="#40FFFFFF" Opacity="0.15"/>
-                        </Border.BorderBrush>
-                        <ScrollViewer VerticalScrollBarVisibility="Hidden" Margin="12">
-                            <StackPanel>
-                                <!-- pkd Section -->
-                                <TextBlock Text="WORKSPACE" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,12,0,8"/>
-                                <Button Content="🧩  Services" Click="SidebarButton_Click" Tag="Services" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="🔗  Routes" Click="SidebarButton_Click" Tag="Routes" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="🕘  Activity" Click="SidebarButton_Click" Tag="Activity" Style="{StaticResource SidebarButton}"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="10,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="WORKSPACE" Style="{StaticResource NavLabel}" Margin="10,4,0,6"/>
+                            <Button x:Name="NavServices" Content="Services" Click="SidebarButton_Click" Tag="Services" Style="{StaticResource Btn.Nav}"/>
+                            <Button x:Name="NavAllPorts" Content="All ports" Click="SidebarButton_Click" Tag="AllPorts" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Routes" Click="SidebarButton_Click" Tag="Routes" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Activity" Click="SidebarButton_Click" Tag="Activity" Style="{StaticResource Btn.Nav}"/>
 
-                                <!-- Categories Section -->
-                                <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,24,0,8"/>
-                                <Button Content="📋  All Ports" Click="SidebarButton_Click" Tag="AllPorts" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="⭐  Favorites" Click="SidebarButton_Click" Tag="Favorites" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="👁  Watched" Click="SidebarButton_Click" Tag="Watched" Style="{StaticResource SidebarButton}"/>
+                            <TextBlock Text="FILTERS" Style="{StaticResource NavLabel}"/>
+                            <Button Content="Favorites" Click="SidebarButton_Click" Tag="Favorites" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Watched" Click="SidebarButton_Click" Tag="Watched" Style="{StaticResource Btn.Nav}"/>
 
-                                <!-- Process Types Section -->
-                                <TextBlock Text="PROCESS TYPES" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,24,0,8"/>
-                                <Button Content="🌐  Web Server" Click="SidebarButton_Click" Tag="WebServer" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="💾  Database" Click="SidebarButton_Click" Tag="Database" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="⚙  Development" Click="SidebarButton_Click" Tag="Development" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="🖥  System" Click="SidebarButton_Click" Tag="System" Style="{StaticResource SidebarButton}"/>
-                                <Button Content="📦  Other" Click="SidebarButton_Click" Tag="Other" Style="{StaticResource SidebarButton}"/>
+                            <TextBlock Text="PROCESS TYPES" Style="{StaticResource NavLabel}"/>
+                            <Button Content="Web Server" Click="SidebarButton_Click" Tag="WebServer" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Database" Click="SidebarButton_Click" Tag="Database" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Development" Click="SidebarButton_Click" Tag="Development" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="System" Click="SidebarButton_Click" Tag="System" Style="{StaticResource Btn.Nav}"/>
+                            <Button Content="Other" Click="SidebarButton_Click" Tag="Other" Style="{StaticResource Btn.Nav}"/>
 
-                                <!-- Cloudflare Tunnels Section -->
-                                <TextBlock Text="SERVICES" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,24,0,8"/>
-                                <Button Click="SidebarButton_Click" Tag="CloudflareTunnels" Style="{StaticResource SidebarButton}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="☁" Foreground="#F4AB3A" Margin="0,0,6,0"/>
-                                        <TextBlock Text="Cloudflare Tunnels"/>
-                                    </StackPanel>
-                                </Button>
+                            <TextBlock Text="SHARING" Style="{StaticResource NavLabel}"/>
+                            <Button Content="Cloudflare Tunnels" Click="SidebarButton_Click" Tag="CloudflareTunnels" Style="{StaticResource Btn.Nav}"/>
+                        </StackPanel>
+                    </ScrollViewer>
 
-                                <!-- Settings Section -->
-                                <TextBlock Text="SETTINGS" FontSize="11" FontWeight="Bold" Foreground="#707070" Margin="12,24,0,8"/>
-                                <Button Content="⚙  Settings" Click="SidebarButton_Click" Tag="Settings" Style="{StaticResource SidebarButton}"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
+                    <StackPanel Grid.Row="2" Margin="10,6,10,12">
+                        <Button Content="Settings" Click="SidebarButton_Click" Tag="Settings" Style="{StaticResource Btn.Nav}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main column -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Window controls, draggable -->
+                <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Click="RefreshButton_Click" Style="{StaticResource Btn.Chrome}" ToolTip="Refresh (Ctrl+R)">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+                        </Button>
+                        <Button Click="MinimizeButton_Click" Style="{StaticResource Btn.Chrome}">
+                            <TextBlock Text="&#xE921;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
+                        </Button>
+                        <Button Click="MaximizeButton_Click" Style="{StaticResource Btn.Chrome}">
+                            <TextBlock Text="&#xE922;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
+                        </Button>
+                        <Button Click="CloseButton_Click" Style="{StaticResource Btn.Close}">
+                            <TextBlock Text="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"/>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Page header: title, expose form (Routes), search -->
+                <Grid Grid.Row="1" Margin="22,0,22,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="HeaderText" Text="All Ports" Style="{StaticResource Text.PageTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel x:Name="ExposeForm" Grid.Column="1" Orientation="Horizontal" Margin="0,0,10,0" Visibility="Collapsed">
+                        <TextBox x:Name="ExposePortBox" Width="84" Margin="0,0,8,0" Style="{StaticResource Field}" Tag="Port" ToolTip="Local port"/>
+                        <ComboBox x:Name="ExposeViaCombo" Width="160" Margin="0,0,8,0" Style="{StaticResource Combo}" SelectedValuePath="Key">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Value}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="Expose" Click="Expose_Click" Style="{StaticResource Btn.Primary}" Height="34" Padding="16,0" FontSize="13"/>
+                    </StackPanel>
+                    <TextBox x:Name="SearchBox" Grid.Column="2" Width="320" Style="{StaticResource SearchField}"
+                             Tag="Search ports, processes…" TextChanged="SearchBox_TextChanged"/>
                 </Grid>
 
-                <!-- Right Content Area (Solid) -->
-                <Grid Grid.Column="1">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <!-- Top Bar with Search and Controls -->
-                    <Border Grid.Row="0" CornerRadius="0,16,0,0" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" Background="#2A2A2A" Height="50">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Search and Actions - Centered (No Icon) -->
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Border BorderThickness="0" CornerRadius="20" Padding="0" Background="#1E1E1E">
-                                    <Grid Width="400" Height="36">
-                                        <TextBox x:Name="SearchBox" 
-                                                 Background="Transparent"
-                                                 BorderThickness="0"
-                                                 Padding="16,8,16,8"
-                                                 FontSize="13"
-                                                 Foreground="#E0E0E0"
-                                                 CaretBrush="#E0E0E0"
-                                                 VerticalContentAlignment="Center"
-                                                 TextChanged="SearchBox_TextChanged"/>
-                                        <TextBlock Text="Search ports, processes..." 
-                                                   FontSize="13" 
-                                                   Foreground="#606060" 
-                                                   VerticalAlignment="Center" 
-                                                   Margin="16,0,0,0" 
-                                                   IsHitTestVisible="False"
-                                                   Visibility="{Binding Text.IsEmpty, ElementName=SearchBox, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                    </Grid>
-                                </Border>
-                            </StackPanel>
-
-                            <!-- Window Controls -->
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,10,0">
-                                <Button Click="RefreshButton_Click" Style="{StaticResource ModernButton}" Width="40" Height="40" ToolTip="Refresh (Ctrl+R)" Margin="0,0,8,0">
-                                    <TextBlock Text="↻" FontSize="16" FontWeight="Bold" Margin="0,2,0,0"/>
-                                </Button>
-                                <Button Click="MinimizeButton_Click" Style="{StaticResource ModernButton}" Width="40" Height="40">
-                                     <TextBlock Text="—" FontSize="12" FontWeight="Bold" Margin="0,4,0,0"/>
-                                </Button>
-                                <Button Click="MaximizeButton_Click" Style="{StaticResource ModernButton}" Width="40" Height="40">
-                                     <Rectangle Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5"/>
-                                </Button>
-                                <Button Click="CloseButton_Click" Style="{StaticResource ModernButton}" Width="40" Height="40" Margin="8,0,0,0">
-                                    <TextBlock Text="✕" FontSize="14"/>
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Main Content Grid -->
-                    <Grid Grid.Row="1">
+                <!-- Pages -->
+                <Grid Grid.Row="2">
+                    <!-- Ports: table card and inspector -->
+                    <Grid x:Name="PortsPanel">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="320"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- Port List with Solid Grey Background -->
-                        <Grid Grid.Column="0" x:Name="PortsPanel" Background="#1E1E1E">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="22,0,22,22">
+                            <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <Border Background="{DynamicResource HeaderStripBrush}" CornerRadius="11,11,0,0" Padding="16,9">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="96"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="64"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="64"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="PORT" Style="{StaticResource Text.Label}" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
+                                            <TextBlock Grid.Column="1" Text="PROCESS" Style="{StaticResource Text.Label}"/>
+                                            <TextBlock Grid.Column="2" Text="PID" Style="{StaticResource Text.Label}"/>
+                                            <TextBlock Grid.Column="3" Text="USER" Style="{StaticResource Text.Label}"/>
+                                            <TextBlock Grid.Column="4" Text="ADDRESS" Style="{StaticResource Text.Label}"/>
+                                        </Grid>
+                                    </Border>
 
-                            <!-- Solid Grey Header -->
-                            <Border Grid.Row="0" BorderThickness="0,0,0,1" Padding="24,16" Background="#252525" BorderBrush="#353535">
-                                <TextBlock x:Name="HeaderText" Text="All Ports" FontSize="20" FontWeight="SemiBold" Foreground="#E0E0E0"/>
-                            </Border>
+                                    <ItemsControl x:Name="PortsListView">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource PortRowBorder}" MouseLeftButtonDown="PortItem_Click" Tag="{Binding}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="96"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="64"/>
+                                                            <ColumnDefinition Width="90"/>
+                                                            <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="64"/>
+                                                        </Grid.ColumnDefinitions>
 
-                            <!-- Ports ListView -->
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="16">
-                                <ItemsControl x:Name="PortsListView">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" MouseLeftButtonDown="PortItem_Click" Tag="{Binding}" Cursor="Hand">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="80"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse Width="7" Height="7" Margin="0,0,8,0" Fill="{DynamicResource UpBrush}"
+                                                                     Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                            <TextBlock Text="{Binding DisplayPort}" Style="{StaticResource Text.Mono}" FontSize="14" FontWeight="Bold"/>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ProcessName}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Pid}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding User}" Style="{StaticResource Text.Meta}" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding Address}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
 
-                                                    <!-- Port Number with Status (Minimal Design) -->
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding DisplayPort}" FontSize="20" FontWeight="Bold" Foreground="#E0E0E0" HorizontalAlignment="Center"/>
-                                                        <Ellipse Width="6" Height="6" Fill="#2ecc71" HorizontalAlignment="Center" Margin="0,4,0,0" 
-                                                                 Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                    </StackPanel>
-
-                                                    <!-- Process Info -->
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0">
-                                                        <TextBlock Text="{Binding ProcessName}" FontSize="15" FontWeight="SemiBold" Foreground="#E0E0E0"/>
-                                                        <TextBlock FontSize="12" Foreground="#A0A0A0" Margin="0,4,0,0">
-                                                            <Run Text="Address:"/>
-                                                            <Run Text="{Binding Address}" FontWeight="SemiBold"/>
-                                                        </TextBlock>
-                                                        <TextBlock FontSize="11" Foreground="#808080" Margin="0,2,0,0">
-                                                            <Run Text="PID:"/>
-                                                            <Run Text="{Binding Pid}"/>
-                                                            <Run Text=" • User:"/>
-                                                            <Run Text="{Binding User}"/>
-                                                        </TextBlock>
-                                                    </StackPanel>
-
-                                                    <!-- Actions (Kill Button and Spinner) -->
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <!-- Loading Spinner (visible when killing) -->
-                                                        <Border Padding="10,6"
-                                                                Visibility="{Binding IsKilling, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                            <Grid Width="16" Height="16" RenderTransformOrigin="0.5,0.5">
+                                                        <Grid Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <!-- Spinner while the process is being killed -->
+                                                            <Grid Width="16" Height="16" RenderTransformOrigin="0.5,0.5"
+                                                                  Visibility="{Binding IsKilling, Converter={StaticResource BoolToVisibilityConverter}}">
                                                                 <Grid.RenderTransform>
                                                                     <RotateTransform/>
                                                                 </Grid.RenderTransform>
-                                                                <Ellipse Width="14" Height="14"
-                                                                         Stroke="#e74c3c"
-                                                                         StrokeThickness="2"
-                                                                         Opacity="0.3"/>
-                                                                <Path Data="M 7,0 A 7,7 0 0 1 14,7"
-                                                                      Stroke="#e74c3c"
-                                                                      StrokeThickness="2"
-                                                                      StrokeStartLineCap="Round"
-                                                                      StrokeEndLineCap="Round"
-                                                                      Margin="1"/>
+                                                                <Ellipse Width="14" Height="14" Stroke="{DynamicResource DownBrush}" StrokeThickness="2" Opacity="0.3"/>
+                                                                <Path Data="M 7,0 A 7,7 0 0 1 14,7" Stroke="{DynamicResource DownBrush}" StrokeThickness="2"
+                                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="1"/>
                                                                 <Grid.Style>
                                                                     <Style TargetType="Grid">
                                                                         <Style.Triggers>
@@ -448,337 +391,196 @@
                                                                     </Style>
                                                                 </Grid.Style>
                                                             </Grid>
-                                                        </Border>
 
-                                                        <!-- Kill Button (hidden when killing) -->
-                                                        <Button Content="✕"
-                                                                Click="KillButton_Click"
-                                                                Tag="{Binding}"
-                                                                Padding="10,6"
-                                                                FontSize="16"
-                                                                FontWeight="Normal"
-                                                                Cursor="Hand"
-                                                                ToolTip="Kill Process"
-                                                                Visibility="{Binding IsKilling, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                                                            <Button.Style>
-                                                                <Style TargetType="Button">
-                                                                    <Setter Property="Background" Value="Transparent"/>
-                                                                    <Setter Property="Foreground" Value="#808080"/>
-                                                                    <Setter Property="BorderThickness" Value="0"/>
-                                                                    <Setter Property="Template">
-                                                                        <Setter.Value>
-                                                                            <ControlTemplate TargetType="Button">
-                                                                                <Border Background="{TemplateBinding Background}"
-                                                                                        CornerRadius="6"
-                                                                                        Padding="{TemplateBinding Padding}">
-                                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                                </Border>
-                                                                            </ControlTemplate>
-                                                                        </Setter.Value>
-                                                                    </Setter>
-                                                                    <Style.Triggers>
-                                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                                            <Setter Property="Background">
-                                                                                <Setter.Value>
-                                                                                    <SolidColorBrush Color="#40FFFFFF" Opacity="0.1"/>
-                                                                                </Setter.Value>
-                                                                            </Setter>
-                                                                            <Setter Property="Foreground" Value="#e74c3c"/>
-                                                                        </Trigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Button.Style>
-                                                        </Button>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                                                            <Button Content="Stop" Click="KillButton_Click" Tag="{Binding}" ToolTip="Kill Process"
+                                                                    Style="{StaticResource Btn.Destructive}" Height="26" Padding="10,0"
+                                                                    Visibility="{Binding IsKilling, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
-                            <!-- Empty State -->
-                            <StackPanel Grid.Row="1" x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                                <TextBlock Text="📊" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,16" Opacity="0.2"/>
-                                <TextBlock Text="No ports found" FontSize="18" Foreground="#A0A0A0" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                                <TextBlock Text="Start some services to see them here" FontSize="13" Foreground="#808080" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-                            </StackPanel>
-
-                            <!-- Status Bar - Solid Grey -->
-                            <Border Grid.Row="2" BorderThickness="0,1,0,0" Padding="24,10" Background="#252525" BorderBrush="#353535">
-                                <Grid>
-                                    <TextBlock x:Name="StatusText" Text="Ready" FontSize="11" Foreground="#808080" VerticalAlignment="Center"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Ellipse Width="6" Height="6" Fill="#2ecc71" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                        <TextBlock Text="Auto-refresh" FontSize="11" Foreground="#808080" VerticalAlignment="Center"/>
+                                    <!-- Empty state -->
+                                    <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" Margin="0,48" Visibility="Collapsed">
+                                        <TextBlock Text="No ports found" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Start some services to see them here" Style="{StaticResource Text.Meta}" FontSize="13" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                     </StackPanel>
-                                </Grid>
+
+                                    <!-- Status bar -->
+                                    <Border Background="{DynamicResource HeaderStripBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="0,1,0,0" CornerRadius="0,0,11,11" Padding="16,10">
+                                        <Grid>
+                                            <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource Text.Meta}" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Ellipse Width="7" Height="7" Fill="{DynamicResource UpBrush}" Margin="0,0,6,0"/>
+                                                <TextBlock Text="Auto-refresh" Style="{StaticResource Text.Meta}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
                             </Border>
-                        </Grid>
+                        </ScrollViewer>
 
-                        <!-- Detail Panel - Solid Grey -->
-                        <Border Grid.Column="1" x:Name="DetailPanel" BorderThickness="1,0,0,0" Padding="24" Visibility="Collapsed" CornerRadius="0,0,16,0" Background="#1E1E1E" BorderBrush="#353535">
-                            <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                                <StackPanel>
-                                    <TextBlock Text="Port Details" FontSize="18" FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,20"/>
+                        <!-- Inspector -->
+                        <Border Grid.Column="1" x:Name="DetailPanel" Width="340" Visibility="Collapsed"
+                                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1,1,0,0" CornerRadius="12,0,9,0">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="18">
+                                    <TextBlock x:Name="DetailProcess" Text="-" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="DetailPort" Text="-" Style="{StaticResource Text.MonoMuted}" Margin="0,4,0,0"/>
 
-                                    <!-- Detail Items - Solid Grey -->
-                                    <StackPanel Margin="0,0,0,16">
-                                        <TextBlock Text="PORT" FontSize="10" FontWeight="Bold" Foreground="#808080" Margin="0,0,0,4"/>
-                                        <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                            <TextBlock x:Name="DetailPort" Text="-" FontSize="14" Foreground="#E0E0E0" FontWeight="SemiBold"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <StackPanel Margin="0,0,0,16">
-                                        <TextBlock Text="PROCESS" FontSize="10" FontWeight="Bold" Foreground="#808080" Margin="0,0,0,4"/>
-                                        <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                            <TextBlock x:Name="DetailProcess" Text="-" TextWrapping="Wrap" FontSize="14" Foreground="#E0E0E0"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <Grid Margin="0,0,0,16">
+                                    <Grid Margin="0,16,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                            <TextBlock Text="PID" FontSize="10" FontWeight="Bold" Foreground="#808080" Margin="0,0,0,4"/>
-                                            <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                                <TextBlock x:Name="DetailPid" Text="-" FontSize="14" Foreground="#E0E0E0"/>
-                                            </Border>
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                            <TextBlock Text="USER" FontSize="10" FontWeight="Bold" Foreground="#808080" Margin="0,0,0,4"/>
-                                            <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                                <TextBlock x:Name="DetailUser" Text="-" FontSize="14" Foreground="#E0E0E0"/>
-                                            </Border>
-                                        </StackPanel>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="8"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Button x:Name="StopButton" Content="Stop" Click="KillButton_Click" Style="{StaticResource Btn.PanelPrimary}"/>
+                                        <Button x:Name="ShareTunnelButton" Grid.Column="2" Content="Expose…" Click="ShareTunnelButton_Click"
+                                                ToolTip="Share via Cloudflare Tunnel" Style="{StaticResource Btn.Panel}"/>
+                                        <Button x:Name="FavoriteButton" Grid.Row="2" Content="Add to Favorites" Click="FavoriteButton_Click" Style="{StaticResource Btn.Panel}"/>
+                                        <Button x:Name="WatchButton" Grid.Row="2" Grid.Column="2" Content="Watch Port" Click="WatchButton_Click" Style="{StaticResource Btn.Panel}"/>
                                     </Grid>
 
-                                    <StackPanel Margin="0,0,0,16">
-                                        <TextBlock Text="ADDRESS" FontSize="10" FontWeight="Bold" Foreground="#808080" Margin="0,0,0,4"/>
-                                        <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                            <TextBlock x:Name="DetailAddress" Text="-" FontSize="14" Foreground="#E0E0E0"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <StackPanel Margin="0,0,0,20">
-                                        <Grid Margin="0,0,0,4">
-                                            <TextBlock Text="COMMAND" FontSize="10" FontWeight="Bold" Foreground="#808080" VerticalAlignment="Center"/>
-                                            <Button x:Name="CopyCommandButton" Click="CopyCommandButton_Click" HorizontalAlignment="Right"
-                                                    Background="Transparent" BorderThickness="0" Foreground="#808080" FontSize="10"
-                                                    Cursor="Hand" Padding="4,0" Content="Copy" ToolTip="Copy full command"/>
-                                        </Grid>
-                                        <Border CornerRadius="8" Padding="12,8" Background="#2A2A2A">
-                                            <!-- Read-only TextBox so long commands can be selected, copied and scrolled -->
-                                            <TextBox x:Name="DetailCommand" Text="-" IsReadOnly="True" TextWrapping="Wrap"
-                                                     MaxHeight="200" VerticalScrollBarVisibility="Auto"
-                                                     Background="Transparent" BorderThickness="0" Padding="0"
-                                                     FontSize="12" Foreground="#E0E0E0" CaretBrush="#E0E0E0"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <!-- Action Buttons - Clean Minimal Outline Style -->
-                                    <StackPanel Margin="0,10,0,0">
-                                        <Button x:Name="ShareTunnelButton" 
-                                                Click="ShareTunnelButton_Click"
-                                                Style="{StaticResource OutlineButton}"
-                                                Margin="0,0,0,10"
-                                                HorizontalAlignment="Stretch">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="☁" Foreground="#F4AB3A" Margin="0,0,6,0"/>
-                                                <TextBlock Text="Share via Tunnel"/>
+                                    <Grid Margin="0,18,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="{DynamicResource RaisedBrush}" CornerRadius="9" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock x:Name="DetailPid" Text="-" Style="{StaticResource Text.Mono}" FontSize="15" FontWeight="Bold"/>
+                                                <TextBlock Text="PID" Style="{StaticResource Text.Meta}" FontSize="11"/>
                                             </StackPanel>
-                                        </Button>
+                                        </Border>
+                                        <Border Grid.Column="2" Background="{DynamicResource RaisedBrush}" CornerRadius="9" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock x:Name="DetailUser" Text="-" Style="{StaticResource Text.Mono}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="User" Style="{StaticResource Text.Meta}" FontSize="11"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
 
-                                        <Button x:Name="FavoriteButton" 
-                                                Content="⭐  Add to Favorites" 
-                                                Click="FavoriteButton_Click"
-                                                Style="{StaticResource OutlineButton}"
-                                                Margin="0,0,0,10"
-                                                HorizontalAlignment="Stretch"/>
+                                    <Grid Margin="0,18,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="76"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Address" Style="{StaticResource Text.Meta}"/>
+                                        <TextBlock x:Name="DetailAddress" Grid.Column="1" Text="-" Style="{StaticResource Text.Mono}" TextWrapping="Wrap"/>
+                                    </Grid>
 
-                                        <Button x:Name="WatchButton" 
-                                                Content="👁  Watch Port" 
-                                                Click="WatchButton_Click"
-                                                Style="{StaticResource OutlineButton}"
-                                                HorizontalAlignment="Stretch"/>
-                                    </StackPanel>
+                                    <Grid Margin="0,22,0,6">
+                                        <TextBlock Text="COMMAND" Style="{StaticResource Text.Label}" VerticalAlignment="Center"/>
+                                        <Button x:Name="CopyCommandButton" Click="CopyCommandButton_Click" HorizontalAlignment="Right"
+                                                Content="Copy" ToolTip="Copy full command" Style="{StaticResource Btn.Ghost}" Height="22" Padding="8,0" FontSize="11"/>
+                                    </Grid>
+                                    <Border Background="{DynamicResource RaisedBrush}" CornerRadius="8" Padding="12,10">
+                                        <!-- Read-only TextBox so long commands can be selected, copied and scrolled -->
+                                        <TextBox x:Name="DetailCommand" Text="-" IsReadOnly="True" TextWrapping="Wrap"
+                                                 MaxHeight="200" VerticalScrollBarVisibility="Auto"
+                                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                                 FontFamily="{DynamicResource MonoFont}" FontSize="12"
+                                                 Foreground="{DynamicResource InkBrush}" CaretBrush="{DynamicResource InkBrush}"/>
+                                    </Border>
                                 </StackPanel>
                             </ScrollViewer>
                         </Border>
                     </Grid>
 
-                    <!-- pkd pages: Services, Routes, Activity (Hidden by Default) -->
-                    <Grid Grid.Column="0" Grid.ColumnSpan="2" x:Name="DaemonPanel" Background="#1E1E1E" Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0" BorderThickness="0,0,0,1" Padding="24,16" Background="#252525" BorderBrush="#353535">
-                            <Grid>
-                                <TextBlock x:Name="DaemonHeader" Text="Services" FontSize="20" FontWeight="SemiBold" Foreground="#E0E0E0" VerticalAlignment="Center"/>
-                                <StackPanel x:Name="ExposeForm" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
-                                    <TextBox x:Name="ExposePortBox" Width="80" Margin="0,0,8,0" Padding="6,4" Background="#3A3A3A" Foreground="#E0E0E0" BorderThickness="0" VerticalContentAlignment="Center" ToolTip="Local port"/>
-                                    <ComboBox x:Name="ExposeViaCombo" Width="150" Margin="0,0,8,0" DisplayMemberPath="Value" SelectedValuePath="Key"/>
-                                    <Button Content="Expose" Click="Expose_Click" Style="{StaticResource OutlineButton}"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,16">
+                    <!-- pkd pages: Services, Routes, Activity -->
+                    <Grid x:Name="DaemonPanel" Visibility="Collapsed">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="22,0,22,22">
                             <ItemsControl x:Name="DaemonGroupsView">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,0,0,20">
-                                            <Grid Visibility="{Binding HasTitle, Converter={StaticResource BoolToVisibilityConverter}}" Margin="4,0,4,8">
+                                        <StackPanel Margin="0,0,0,16">
+                                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" Margin="4,4,0,8"
+                                                       Visibility="{Binding Heading, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            <Border Style="{StaticResource Card}">
                                                 <StackPanel>
-                                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="#E0E0E0"/>
-                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#909090"
-                                                               Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    <Grid Margin="16,12" Visibility="{Binding HasCardHeader, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Section}" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Subtitle}" Style="{StaticResource Text.MonoMuted}"
+                                                                   VerticalAlignment="Center" Margin="12,0,12,0" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                        <Button Grid.Column="2" Content="{Binding Action}" Tag="{Binding Target}" Click="DaemonStop_Click"
+                                                                Style="{StaticResource Btn.Destructive}"
+                                                                Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    </Grid>
+                                                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplateSelector="{StaticResource DaemonRowSelector}"/>
                                                 </StackPanel>
-                                                <Button Content="{Binding Action}" Tag="{Binding Target}" Click="DaemonStop_Click"
-                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource ModernButton}"
-                                                        Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                            </Grid>
-                                            <ItemsControl ItemsSource="{Binding Rows}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,10">
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*"/>
-                                                                    <ColumnDefinition Width="Auto"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <StackPanel VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding Title}" FontSize="14" Foreground="#E0E0E0" TextTrimming="CharacterEllipsis"/>
-                                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#909090" TextTrimming="CharacterEllipsis"/>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding Badge}" FontSize="12" Foreground="#909090" VerticalAlignment="Center" Margin="12,0"
-                                                                               Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                                    <Button Content="Copy" Tag="{Binding Copy}" Click="DaemonCopy_Click" Margin="0,0,8,0" Style="{StaticResource ModernButton}"
-                                                                            Visibility="{Binding HasCopy, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                                    <Button Content="{Binding Action}" Tag="{Binding}" Click="DaemonRowAction_Click" Style="{StaticResource OutlineButton}"
-                                                                            Visibility="{Binding HasAction, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                                </StackPanel>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                            </Border>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
 
-                        <StackPanel Grid.Row="1" x:Name="DaemonEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" MaxWidth="420">
-                            <TextBlock x:Name="DaemonEmptyTitle" FontSize="18" FontWeight="SemiBold" Foreground="#E0E0E0" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="DaemonEmptyBody" FontSize="13" Foreground="#909090" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
+                        <StackPanel x:Name="DaemonEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" MaxWidth="420">
+                            <TextBlock x:Name="DaemonEmptyTitle" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="DaemonEmptyBody" Style="{StaticResource Text.Meta}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"/>
                         </StackPanel>
                     </Grid>
 
-                    <!-- Cloudflare Tunnels Panel (Hidden by Default) -->
-                    <Grid Grid.Column="0" Grid.ColumnSpan="2" x:Name="TunnelsPanel" Background="#1E1E1E" Visibility="Collapsed">
+                    <!-- Cloudflare Tunnels -->
+                    <Grid x:Name="TunnelsPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Tunnels Header -->
-                        <Border Grid.Row="0" BorderThickness="0,0,0,1" Padding="24,16" Background="#252525" BorderBrush="#353535">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="☁" FontSize="20" Margin="0,0,10,0" Foreground="#F4AB3A"/>
-                                    <TextBlock Text="Cloudflare Tunnels" FontSize="20" FontWeight="SemiBold" Foreground="#E0E0E0"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="Protocol" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <ComboBox x:Name="TunnelProtocolCombo"
-                                                  Width="90"
-                                                  ItemsSource="{Binding ProtocolOptions}"
-                                                  SelectedValuePath="Value"
-                                                  SelectedValue="{Binding CloudflaredProtocol, Mode=TwoWay}"
-                                                  DisplayMemberPath="Label"
-                                                  Background="#3A3A3A"
-                                                  Foreground="#E0E0E0"
-                                                  BorderThickness="0"
-                                                  Padding="6,2"/>
-                                    </StackPanel>
-                                    <Button x:Name="StopAllTunnelsButton" 
-                                            Content="Stop All" 
-                                            Click="StopAllTunnels_Click"
-                                            Visibility="Collapsed"
-                                            Margin="0,0,8,0">
-                                        <Button.Style>
-                                            <Style TargetType="Button">
-                                                <Setter Property="Background" Value="#e74c3c"/>
-                                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                                                <Setter Property="BorderThickness" Value="0"/>
-                                                <Setter Property="Padding" Value="12,6"/>
-                                                <Setter Property="FontSize" Value="12"/>
-                                                <Setter Property="Cursor" Value="Hand"/>
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#c0392b"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
-                                    <Button Content="↻ Refresh" Click="RefreshTunnels_Click" Style="{StaticResource ModernButton}"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" Margin="22,0,22,12">
+                            <TextBlock Text="Protocol" Style="{StaticResource Text.Meta}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="TunnelProtocolCombo" Width="100" Margin="0,0,12,0" Style="{StaticResource Combo}"
+                                      ItemsSource="{Binding ProtocolOptions}" SelectedValuePath="Value"
+                                      SelectedValue="{Binding CloudflaredProtocol, Mode=TwoWay}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button x:Name="StopAllTunnelsButton" Content="Stop All" Click="StopAllTunnels_Click" Visibility="Collapsed"
+                                    Margin="0,0,8,0" Height="34" Padding="14,0" FontSize="13" Style="{StaticResource Btn.Destructive}"/>
+                            <Button Content="Refresh" Click="RefreshTunnels_Click" Height="34" Padding="14,0" FontSize="13" Style="{StaticResource Btn.Secondary}"/>
+                        </StackPanel>
 
                         <!-- Cloudflared Not Installed Warning -->
-                        <Border Grid.Row="1" 
-                                x:Name="CloudflaredWarning"
-                                Background="#3d2918" 
-                                BorderBrush="#8B4513" 
-                                BorderThickness="1" 
-                                CornerRadius="8" 
-                                Padding="16"
-                                Margin="24,16"
-                                VerticalAlignment="Top"
-                                Visibility="Collapsed">
+                        <Border Grid.Row="1" x:Name="CloudflaredWarning" Background="{DynamicResource WarnBgBrush}" CornerRadius="10"
+                                Padding="16" Margin="22,0,22,0" VerticalAlignment="Top" Visibility="Collapsed">
                             <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="⚠" FontSize="20" Margin="0,0,12,0" Foreground="#f39c12"/>
-                                    <TextBlock Text="cloudflared Not Installed" FontSize="16" FontWeight="Bold" Foreground="#f39c12" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock TextWrapping="Wrap" Foreground="#E0E0E0" Margin="32,0,0,8">
-                                    To use Cloudflare Tunnels, you need to install cloudflared:
+                                <TextBlock Text="cloudflared is not installed" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource WarnFgBrush}" Margin="0,0,0,6"/>
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarnFgBrush}" Margin="0,0,0,8">
+                                    To use Cloudflare Tunnels, install cloudflared:
                                 </TextBlock>
-                                <TextBlock TextWrapping="Wrap" Foreground="#B0B0B0" Margin="32,0,0,0" FontFamily="Consolas" FontSize="11">
-                                    • Download from: https://github.com/cloudflare/cloudflared/releases
-                                    • Or use Chocolatey: choco install cloudflared
+                                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarnFgBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11">
+                                    Download from: https://github.com/cloudflare/cloudflared/releases
+                                    Or use Chocolatey: choco install cloudflared
                                 </TextBlock>
                             </StackPanel>
                         </Border>
 
-                        <!-- Tunnels List -->
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="16">
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="22,0,22,16">
                             <ItemsControl x:Name="TunnelsListView">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Cursor="Hand">
+                                        <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,10">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -786,103 +588,30 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
 
-                                                <!-- Status Indicator -->
-                                                <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
-                                                    <Ellipse Width="12" Height="12" 
-                                                             Fill="{Binding StatusColor}"
-                                                             HorizontalAlignment="Center"
-                                                             Margin="0,0,0,4"/>
-                                                    <TextBlock Text="{Binding StatusText}" 
-                                                               FontSize="10" 
-                                                               Foreground="#A0A0A0"
-                                                               HorizontalAlignment="Center"/>
+                                                <!-- Status: dot and word -->
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Width="110">
+                                                    <Ellipse Style="{StaticResource TunnelDot}" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12"/>
                                                 </StackPanel>
 
-                                                <!-- Port and URL Info -->
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,4">
+                                                    <TextBlock FontSize="14" FontWeight="SemiBold">
                                                         <Run Text="Port"/>
-                                                        <Run Text="{Binding Port}" Foreground="#3498db"/>
+                                                        <Run Text="{Binding Port}" FontFamily="{DynamicResource MonoFont}" FontWeight="Bold"/>
                                                     </TextBlock>
-                                                    <TextBlock Text="{Binding DisplayUrl}" 
-                                                               FontSize="13" 
-                                                               Foreground="#2ecc71"
-                                                               FontFamily="Consolas"
-                                                               Margin="0,2,0,0"/>
-                                                    <TextBlock Text="{Binding LastError}" 
-                                                               FontSize="11" 
-                                                               Foreground="#e74c3c"
-                                                               TextWrapping="Wrap"
-                                                               Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding DisplayUrl}" Style="{StaticResource Text.Mono}" Foreground="{DynamicResource LinkBrush}" Margin="0,2,0,0"/>
+                                                    <TextBlock Text="{Binding LastError}" FontSize="11" Foreground="{DynamicResource DownBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                                 </StackPanel>
 
-                                                <!-- Actions -->
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <!-- Uptime -->
-                                                    <Border Background="#3A3A3A" 
-                                                            CornerRadius="6" 
-                                                            Padding="10,6" 
-                                                            Margin="0,0,8,0"
+                                                    <Border Background="{DynamicResource RaisedBrush}" CornerRadius="6" Height="22" Padding="8,0" Margin="0,0,10,0"
                                                             VerticalAlignment="Center"
                                                             Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <TextBlock Text="⏱" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                            <TextBlock Text="{Binding Uptime}" FontSize="14" Foreground="#E0E0E0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Uptime}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center"/>
                                                     </Border>
-
-                                                    <!-- Copy Button -->
-                                                    <Button ToolTip="Copy URL"
-                                                            Click="TunnelCopy_Click"
-                                                            Tag="{Binding}"
-                                                            Style="{StaticResource ModernButton}"
-                                                            Width="36" Height="36"
-                                                            Padding="6"
-                                                            Margin="0,0,4,0">
-                                                        <TextBlock Text="📋" FontSize="16"/>
-                                                    </Button>
-
-                                                    <!-- Open in Browser Button -->
-                                                    <Button ToolTip="Open in Browser"
-                                                            Click="TunnelOpen_Click"
-                                                            Tag="{Binding}"
-                                                            Style="{StaticResource ModernButton}"
-                                                            Width="36" Height="36"
-                                                            Padding="6"
-                                                            Margin="0,0,4,0">
-                                                        <TextBlock Text="🌐" FontSize="16"/>
-                                                    </Button>
-
-                                                    <!-- Stop Button -->
-                                                    <Button ToolTip="Stop Tunnel"
-                                                            Click="TunnelStop_Click"
-                                                            Tag="{Binding}"
-                                                            Width="36" Height="36"
-                                                            Padding="6">
-                                                        <Button.Style>
-                                                            <Style TargetType="Button">
-                                                                <Setter Property="Background" Value="#e74c3c"/>
-                                                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                                                                <Setter Property="BorderThickness" Value="0"/>
-                                                                <Setter Property="Cursor" Value="Hand"/>
-                                                                <Setter Property="Template">
-                                                                    <Setter.Value>
-                                                                        <ControlTemplate TargetType="Button">
-                                                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="6">
-                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                            </Border>
-                                                                        </ControlTemplate>
-                                                                    </Setter.Value>
-                                                                </Setter>
-                                                                <Style.Triggers>
-                                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                                        <Setter Property="Background" Value="#c0392b"/>
-                                                                    </Trigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Button.Style>
-                                                        <TextBlock Text="✕" FontSize="14"/>
-                                                    </Button>
+                                                    <Button Content="Copy" ToolTip="Copy URL" Click="TunnelCopy_Click" Tag="{Binding}" Margin="0,0,6,0" Style="{StaticResource Btn.Secondary}"/>
+                                                    <Button Content="Open" ToolTip="Open in Browser" Click="TunnelOpen_Click" Tag="{Binding}" Margin="0,0,6,0" Style="{StaticResource Btn.Secondary}"/>
+                                                    <Button Content="Stop" ToolTip="Stop Tunnel" Click="TunnelStop_Click" Tag="{Binding}" Style="{StaticResource Btn.Destructive}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
@@ -893,34 +622,26 @@
 
                         <!-- Tunnels Empty State -->
                         <StackPanel Grid.Row="1" x:Name="TunnelsEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible">
-                            <TextBlock Text="☁" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,16" Opacity="0.3" Foreground="#F4AB3A"/>
-                            <TextBlock Text="No Active Tunnels" FontSize="20" Foreground="#A0A0A0" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                            <TextBlock Text="Start a tunnel from the port list to create a public URL" 
-                                       FontSize="13" 
-                                       Foreground="#808080" 
-                                       HorizontalAlignment="Center" 
-                                       Margin="0,8,0,16"
-                                       TextAlignment="Center"/>
-                            <TextBlock TextWrapping="Wrap" 
-                                       FontSize="12" 
-                                       Foreground="#606060" 
-                                       HorizontalAlignment="Center" 
-                                       TextAlignment="Center"
-                                       MaxWidth="400">
-                                💡 Tip: Cloudflare Tunnels make your localhost ports accessible from anywhere on the internet with automatic HTTPS
+                            <TextBlock Text="No Active Tunnels" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Start a tunnel from the port list to create a public URL" Style="{StaticResource Text.Meta}" FontSize="13"
+                                       HorizontalAlignment="Center" Margin="0,8,0,0" TextAlignment="Center"/>
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Meta}" HorizontalAlignment="Center" TextAlignment="Center"
+                                       MaxWidth="400" Margin="0,14,0,0">
+                                Cloudflare Tunnels make your localhost ports reachable from anywhere on the internet, over HTTPS.
                             </TextBlock>
                         </StackPanel>
 
                         <!-- Tunnels Status Bar -->
-                        <Border Grid.Row="2" BorderThickness="0,1,0,0" Padding="24,10" Background="#252525" BorderBrush="#353535" CornerRadius="0,0,16,0">
+                        <Border Grid.Row="2" BorderThickness="0,1,0,0" Padding="22,10" BorderBrush="{DynamicResource BorderBrush}"
+                                Background="{DynamicResource HeaderStripBrush}" CornerRadius="0,0,9,0">
                             <Grid>
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="TunnelStatusDot" Width="6" Height="6" Fill="#808080" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <TextBlock x:Name="TunnelStatusText" Text="0 active tunnel(s)" FontSize="11" Foreground="#808080" VerticalAlignment="Center"/>
+                                    <Ellipse x:Name="TunnelStatusDot" Width="7" Height="7" Fill="{DynamicResource StoppedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="TunnelStatusText" Text="0 active tunnel(s)" Style="{StaticResource Text.Meta}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <StackPanel x:Name="CloudflaredInstalledIndicator" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
-                                    <TextBlock Text="✓" FontSize="14" Foreground="#2ecc71" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="cloudflared installed" FontSize="11" Foreground="#808080" VerticalAlignment="Center"/>
+                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource UpBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="cloudflared installed" Style="{StaticResource Text.Meta}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Grid>
                         </Border>

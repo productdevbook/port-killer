@@ -8,7 +8,9 @@
         Title="Cloudflare Tunnels" 
         Height="600" Width="900"
         WindowStartupLocation="CenterScreen"
-        Background="#1A1A1A">
+        Background="{DynamicResource GroundBrush}"
+        FontFamily="{DynamicResource UiFont}"
+        TextElement.Foreground="{DynamicResource InkBrush}">
 
     <Window.Resources>
         <!-- Converters -->
@@ -20,8 +22,8 @@
         
         <!-- Card Style -->
         <Style x:Key="TunnelCard" TargetType="Border">
-            <Setter Property="Background" Value="#2A2A2A"/>
-            <Setter Property="BorderBrush" Value="#3A3A3A"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RaisedBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="16"/>
@@ -30,8 +32,8 @@
 
         <!-- Button Style -->
         <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Background" Value="#3A3A3A"/>
-            <Setter Property="Foreground" Value="#E0E0E0"/>
+            <Setter Property="Background" Value="{DynamicResource RaisedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontSize" Value="13"/>
@@ -49,7 +51,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#4A4A4A"/>
+                    <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.5"/>
@@ -66,10 +68,10 @@
 
         <!-- Danger Button Style -->
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ModernButton}">
-            <Setter Property="Background" Value="#e74c3c"/>
+            <Setter Property="Background" Value="{DynamicResource DownBrush}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#c0392b"/>
+                    <Setter Property="Background" Value="{DynamicResource DownBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -83,23 +85,23 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Border Grid.Row="0" Background="#252525" BorderThickness="0,0,0,1" BorderBrush="#353535" Padding="20,16">
+        <Border Grid.Row="0" Background="{DynamicResource HeaderStripBrush}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}" Padding="20,16">
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="☁" FontSize="24" Margin="0,0,12,0" Foreground="#F4AB3A"/>
-                    <TextBlock Text="Cloudflare Tunnels" FontSize="20" FontWeight="SemiBold" Foreground="#E0E0E0" VerticalAlignment="Center"/>
+                    <TextBlock Text="☁" FontSize="24" Margin="0,0,12,0" Foreground="{DynamicResource WarnBrush}"/>
+                    <TextBlock Text="Cloudflare Tunnels" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Text="Protocol" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Protocol" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <ComboBox Width="90"
                                   ItemsSource="{Binding ProtocolOptions}"
                                   SelectedValuePath="Value"
                                   SelectedValue="{Binding CloudflaredProtocol, Mode=TwoWay}"
                                   DisplayMemberPath="Label"
-                                  Background="#3A3A3A"
-                                  Foreground="#E0E0E0"
+                                  Background="{DynamicResource RaisedBrush}"
+                                  Foreground="{DynamicResource InkBrush}"
                                   BorderThickness="0"
                                   Padding="6,2"/>
                     </StackPanel>
@@ -118,8 +120,8 @@
         <!-- Content -->
         <Grid Grid.Row="1">
             <!-- Warning Banner if cloudflared not installed -->
-            <Border Background="#3d2918" 
-                    BorderBrush="#8B4513" 
+            <Border Background="{DynamicResource WarnBgBrush}" 
+                    BorderBrush="{DynamicResource BorderBrush}" 
                     BorderThickness="1" 
                     CornerRadius="8" 
                     Padding="16"
@@ -128,13 +130,13 @@
                     Visibility="{Binding IsCloudflaredInstalled, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="⚠" FontSize="20" Margin="0,0,12,0" Foreground="#f39c12"/>
-                        <TextBlock Text="cloudflared Not Installed" FontSize="16" FontWeight="Bold" Foreground="#f39c12" VerticalAlignment="Center"/>
+                        <TextBlock Text="⚠" FontSize="20" Margin="0,0,12,0" Foreground="{DynamicResource WarnFgBrush}"/>
+                        <TextBlock Text="cloudflared Not Installed" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource WarnFgBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock TextWrapping="Wrap" Foreground="#E0E0E0" Margin="32,0,0,8">
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkBrush}" Margin="32,0,0,8">
                         To use Cloudflare Tunnels, you need to install cloudflared:
                     </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Foreground="#B0B0B0" Margin="32,0,0,0" FontFamily="Consolas" FontSize="11">
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="32,0,0,0" FontFamily="{DynamicResource MonoFont}" FontSize="11">
                         • Download from: https://github.com/cloudflare/cloudflared/releases<LineBreak/>
                         • Or use Chocolatey: choco install cloudflared
                     </TextBlock>
@@ -169,26 +171,26 @@
                                                      Margin="0,0,0,4"/>
                                             <TextBlock Text="{Binding StatusText}" 
                                                        FontSize="10" 
-                                                       Foreground="#A0A0A0"
+                                                       Foreground="{DynamicResource MutedBrush}"
                                                        HorizontalAlignment="Center"/>
                                         </StackPanel>
 
                                         <!-- Port and URL Info -->
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock FontSize="18" FontWeight="Bold" Foreground="#E0E0E0" Margin="0,0,0,4">
+                                            <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkBrush}" Margin="0,0,0,4">
                                                 <Run Text="Port"/>
-                                                <Run Text="{Binding Port}" Foreground="#3498db"/>
+                                                <Run Text="{Binding Port}" Foreground="{DynamicResource LinkBrush}"/>
                                             </TextBlock>
                                             
                                             <TextBlock Text="{Binding DisplayUrl}" 
                                                        FontSize="13" 
                                                        Foreground="{Binding IsActive, Converter={StaticResource BoolToColorConverter}}"
-                                                       FontFamily="Consolas"
+                                                       FontFamily="{DynamicResource MonoFont}"
                                                        Margin="0,2,0,0"/>
                                             
                                             <TextBlock Text="{Binding LastError}" 
                                                        FontSize="11" 
-                                                       Foreground="#e74c3c"
+                                                       Foreground="{DynamicResource DownBrush}"
                                                        TextWrapping="Wrap"
                                                        Margin="0,4,0,0"
                                                        Visibility="{Binding LastError, Converter={StaticResource NullToVisibilityConverter}}"/>
@@ -197,14 +199,14 @@
                                         <!-- Actions -->
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                             <!-- Uptime (if active) -->
-                                            <Border Background="#3A3A3A" 
+                                            <Border Background="{DynamicResource RaisedBrush}" 
                                                     CornerRadius="4" 
                                                     Padding="8,4" 
                                                     Margin="0,0,8,0"
                                                     Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="⏱" FontSize="12" Margin="0,0,4,0"/>
-                                                    <TextBlock Text="{Binding Uptime}" FontSize="12" Foreground="#A0A0A0"/>
+                                                    <TextBlock Text="{Binding Uptime}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
                                                 </StackPanel>
                                             </Border>
 
@@ -212,11 +214,11 @@
                                             <Grid Width="36" Height="36" Margin="0,0,4,0"
                                                   Visibility="{Binding IsStarting, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <Ellipse Width="20" Height="20" 
-                                                         Stroke="#f39c12" 
+                                                         Stroke="{DynamicResource WarnFgBrush}" 
                                                          StrokeThickness="2"
                                                          StrokeDashArray="12,6"/>
                                                 <Ellipse Width="20" Height="20" 
-                                                         Stroke="#f39c12" 
+                                                         Stroke="{DynamicResource WarnFgBrush}" 
                                                          StrokeThickness="2"
                                                          StrokeDashArray="12,6"
                                                          RenderTransformOrigin="0.5,0.5">
@@ -262,7 +264,7 @@
                                                     Click="StopButton_Click"
                                                     Tag="{Binding}"
                                                     Style="{StaticResource IconButton}"
-                                                    Background="#e74c3c">
+                                                    Background="{DynamicResource DownBrush}">
                                                 <TextBlock Text="✕" FontSize="16"/>
                                             </Button>
                                         </StackPanel>
@@ -279,17 +281,17 @@
                         HorizontalAlignment="Center" 
                         VerticalAlignment="Center"
                         Visibility="Collapsed">
-                <TextBlock Text="☁" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,16" Opacity="0.3" Foreground="#F4AB3A"/>
-                <TextBlock Text="No Active Tunnels" FontSize="20" Foreground="#A0A0A0" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+                <TextBlock Text="☁" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,16" Opacity="0.3" Foreground="{DynamicResource WarnBrush}"/>
+                <TextBlock Text="No Active Tunnels" FontSize="20" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" FontWeight="SemiBold"/>
                 <TextBlock Text="Start a tunnel from the port list to create a public URL" 
                            FontSize="13" 
-                           Foreground="#808080" 
+                           Foreground="{DynamicResource MutedBrush}" 
                            HorizontalAlignment="Center" 
                            Margin="0,8,0,16"
                            TextAlignment="Center"/>
                 <TextBlock TextWrapping="Wrap" 
                            FontSize="12" 
-                           Foreground="#606060" 
+                           Foreground="{DynamicResource MutedBrush}" 
                            HorizontalAlignment="Center" 
                            TextAlignment="Center"
                            MaxWidth="400">
@@ -299,14 +301,14 @@
         </Grid>
 
         <!-- Status Bar -->
-        <Border Grid.Row="2" Background="#252525" BorderThickness="0,1,0,0" BorderBrush="#353535" Padding="20,12">
+        <Border Grid.Row="2" Background="{DynamicResource HeaderStripBrush}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,12">
             <Grid>
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="8" Height="8" 
                              Fill="{Binding ActiveTunnelCount, Converter={StaticResource CountToColorConverter}}"
                              VerticalAlignment="Center" 
                              Margin="0,0,8,0"/>
-                    <TextBlock FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center">
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center">
                         <Run Text="{Binding ActiveTunnelCount, Mode=OneWay}"/>
                         <Run Text="active tunnel(s)"/>
                     </TextBlock>
@@ -314,8 +316,8 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" 
                             Visibility="{Binding IsCloudflaredInstalled, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock Text="✓" FontSize="14" Foreground="#2ecc71" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="cloudflared installed" FontSize="12" Foreground="#A0A0A0" VerticalAlignment="Center"/>
+                    <TextBlock Text="✓" FontSize="14" Foreground="{DynamicResource UpBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="cloudflared installed" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>

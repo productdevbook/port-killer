@@ -1,0 +1,118 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- v4 design tokens, light variant. Same keys in both files; ThemeManager swaps them. -->
+    <Color x:Key="BrandColor">#FF6B6B</Color>
+    <Color x:Key="BrandInkColor">#18181B</Color>
+    <Color x:Key="InkColor">#18181B</Color>
+    <Color x:Key="GroundColor">#F7F7F5</Color>
+    <Color x:Key="SidebarColor">#EFEFEC</Color>
+    <Color x:Key="NavSelectedColor">#E2E2DE</Color>
+    <Color x:Key="SurfaceColor">#FFFFFF</Color>
+    <Color x:Key="RaisedColor">#F1F1EE</Color>
+    <Color x:Key="BorderColor">#E4E4E1</Color>
+    <Color x:Key="DividerColor">#F3F3F0</Color>
+    <Color x:Key="HeaderStripColor">#FAFAF8</Color>
+    <Color x:Key="MutedColor">#52525B</Color>
+    <Color x:Key="LinkColor">#1D5FD1</Color>
+    <Color x:Key="UpColor">#22C55E</Color>
+    <Color x:Key="WarnColor">#F59E0B</Color>
+    <Color x:Key="DownColor">#DC2626</Color>
+    <Color x:Key="StoppedColor">#A1A1AA</Color>
+    <Color x:Key="HoverColor">#0F000000</Color>
+    <Color x:Key="RowSelectedColor">#FFF5F5</Color>
+    <Color x:Key="SegmentTrackColor">#EAEAE6</Color>
+    <Color x:Key="StrongBgColor">#18181B</Color>
+    <Color x:Key="StrongFgColor">#FFFFFF</Color>
+    <Color x:Key="DestructiveBgColor">#FDECEC</Color>
+    <Color x:Key="DestructiveFgColor">#9F1F1F</Color>
+    <Color x:Key="DestructiveHoverBgColor">#FBDADA</Color>
+    <Color x:Key="ChipLocalBgColor">#F1F1EE</Color>
+    <Color x:Key="ChipLocalFgColor">#3F3F46</Color>
+    <Color x:Key="ChipPublicBgColor">#FDECEC</Color>
+    <Color x:Key="ChipPublicFgColor">#9F1F1F</Color>
+    <Color x:Key="ChipTailnetBgColor">#E8F0FD</Color>
+    <Color x:Key="ChipTailnetFgColor">#1D4ED8</Color>
+    <Color x:Key="ChipClusterBgColor">#F1ECFD</Color>
+    <Color x:Key="ChipClusterFgColor">#5B21B6</Color>
+    <Color x:Key="BadgeOpenBgColor">#E7F6EC</Color>
+    <Color x:Key="BadgeOpenFgColor">#166534</Color>
+    <Color x:Key="BadgeCloseBgColor">#F1F1EE</Color>
+    <Color x:Key="BadgeCloseFgColor">#3F3F46</Color>
+    <Color x:Key="BadgeCrashBgColor">#FDECEC</Color>
+    <Color x:Key="BadgeCrashFgColor">#9F1F1F</Color>
+    <Color x:Key="BadgeClashBgColor">#FEF3C7</Color>
+    <Color x:Key="BadgeClashFgColor">#92400E</Color>
+    <Color x:Key="WarnBgColor">#FEF3C7</Color>
+    <Color x:Key="WarnFgColor">#92400E</Color>
+    <Color x:Key="ChromeHoverColor">#14000000</Color>
+    <Color x:Key="ChromeCloseHoverColor">#E81123</Color>
+    <Color x:Key="FlyoutBgColor">#F3F3F3</Color>
+    <Color x:Key="FlyoutBorderColor">#D6D6D6</Color>
+    <Color x:Key="FlyoutTextColor">#1B1B1B</Color>
+    <Color x:Key="FlyoutMutedColor">#5C5C5C</Color>
+    <Color x:Key="FlyoutFooterColor">#EBEBEB</Color>
+    <Color x:Key="FlyoutControlColor">#FBFBFB</Color>
+    <Color x:Key="FlyoutFieldColor">#FFFFFF</Color>
+    <Color x:Key="FlyoutHoverColor">#E5E5E5</Color>
+    <Color x:Key="FlyoutDangerColor">#C4314B</Color>
+    <Color x:Key="FlyoutDangerFgColor">#FFFFFF</Color>
+    <Color x:Key="ScrollThumbColor">#33000000</Color>
+    <Color x:Key="ScrimColor">#66000000</Color>
+    <SolidColorBrush x:Key="BrandBrush" Color="{StaticResource BrandColor}"/>
+    <SolidColorBrush x:Key="BrandInkBrush" Color="{StaticResource BrandInkColor}"/>
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}"/>
+    <SolidColorBrush x:Key="GroundBrush" Color="{StaticResource GroundColor}"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}"/>
+    <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource NavSelectedColor}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}"/>
+    <SolidColorBrush x:Key="HeaderStripBrush" Color="{StaticResource HeaderStripColor}"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}"/>
+    <SolidColorBrush x:Key="LinkBrush" Color="{StaticResource LinkColor}"/>
+    <SolidColorBrush x:Key="UpBrush" Color="{StaticResource UpColor}"/>
+    <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}"/>
+    <SolidColorBrush x:Key="DownBrush" Color="{StaticResource DownColor}"/>
+    <SolidColorBrush x:Key="StoppedBrush" Color="{StaticResource StoppedColor}"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}"/>
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="{StaticResource RowSelectedColor}"/>
+    <SolidColorBrush x:Key="SegmentTrackBrush" Color="{StaticResource SegmentTrackColor}"/>
+    <SolidColorBrush x:Key="StrongBgBrush" Color="{StaticResource StrongBgColor}"/>
+    <SolidColorBrush x:Key="StrongFgBrush" Color="{StaticResource StrongFgColor}"/>
+    <SolidColorBrush x:Key="DestructiveBgBrush" Color="{StaticResource DestructiveBgColor}"/>
+    <SolidColorBrush x:Key="DestructiveFgBrush" Color="{StaticResource DestructiveFgColor}"/>
+    <SolidColorBrush x:Key="DestructiveHoverBgBrush" Color="{StaticResource DestructiveHoverBgColor}"/>
+    <SolidColorBrush x:Key="ChipLocalBgBrush" Color="{StaticResource ChipLocalBgColor}"/>
+    <SolidColorBrush x:Key="ChipLocalFgBrush" Color="{StaticResource ChipLocalFgColor}"/>
+    <SolidColorBrush x:Key="ChipPublicBgBrush" Color="{StaticResource ChipPublicBgColor}"/>
+    <SolidColorBrush x:Key="ChipPublicFgBrush" Color="{StaticResource ChipPublicFgColor}"/>
+    <SolidColorBrush x:Key="ChipTailnetBgBrush" Color="{StaticResource ChipTailnetBgColor}"/>
+    <SolidColorBrush x:Key="ChipTailnetFgBrush" Color="{StaticResource ChipTailnetFgColor}"/>
+    <SolidColorBrush x:Key="ChipClusterBgBrush" Color="{StaticResource ChipClusterBgColor}"/>
+    <SolidColorBrush x:Key="ChipClusterFgBrush" Color="{StaticResource ChipClusterFgColor}"/>
+    <SolidColorBrush x:Key="BadgeOpenBgBrush" Color="{StaticResource BadgeOpenBgColor}"/>
+    <SolidColorBrush x:Key="BadgeOpenFgBrush" Color="{StaticResource BadgeOpenFgColor}"/>
+    <SolidColorBrush x:Key="BadgeCloseBgBrush" Color="{StaticResource BadgeCloseBgColor}"/>
+    <SolidColorBrush x:Key="BadgeCloseFgBrush" Color="{StaticResource BadgeCloseFgColor}"/>
+    <SolidColorBrush x:Key="BadgeCrashBgBrush" Color="{StaticResource BadgeCrashBgColor}"/>
+    <SolidColorBrush x:Key="BadgeCrashFgBrush" Color="{StaticResource BadgeCrashFgColor}"/>
+    <SolidColorBrush x:Key="BadgeClashBgBrush" Color="{StaticResource BadgeClashBgColor}"/>
+    <SolidColorBrush x:Key="BadgeClashFgBrush" Color="{StaticResource BadgeClashFgColor}"/>
+    <SolidColorBrush x:Key="WarnBgBrush" Color="{StaticResource WarnBgColor}"/>
+    <SolidColorBrush x:Key="WarnFgBrush" Color="{StaticResource WarnFgColor}"/>
+    <SolidColorBrush x:Key="ChromeHoverBrush" Color="{StaticResource ChromeHoverColor}"/>
+    <SolidColorBrush x:Key="ChromeCloseHoverBrush" Color="{StaticResource ChromeCloseHoverColor}"/>
+    <SolidColorBrush x:Key="FlyoutBgBrush" Color="{StaticResource FlyoutBgColor}"/>
+    <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}"/>
+    <SolidColorBrush x:Key="FlyoutTextBrush" Color="{StaticResource FlyoutTextColor}"/>
+    <SolidColorBrush x:Key="FlyoutMutedBrush" Color="{StaticResource FlyoutMutedColor}"/>
+    <SolidColorBrush x:Key="FlyoutFooterBrush" Color="{StaticResource FlyoutFooterColor}"/>
+    <SolidColorBrush x:Key="FlyoutControlBrush" Color="{StaticResource FlyoutControlColor}"/>
+    <SolidColorBrush x:Key="FlyoutFieldBrush" Color="{StaticResource FlyoutFieldColor}"/>
+    <SolidColorBrush x:Key="FlyoutHoverBrush" Color="{StaticResource FlyoutHoverColor}"/>
+    <SolidColorBrush x:Key="FlyoutDangerBrush" Color="{StaticResource FlyoutDangerColor}"/>
+    <SolidColorBrush x:Key="FlyoutDangerFgBrush" Color="{StaticResource FlyoutDangerFgColor}"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}"/>
+    <SolidColorBrush x:Key="ScrimBrush" Color="{StaticResource ScrimColor}"/>
+</ResourceDictionary>
