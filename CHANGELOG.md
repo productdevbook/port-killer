@@ -68,3 +68,5 @@ ports.
   processes they started.
 - macOS: the window grew each time the inspector opened and never shrank
   back (#128).
+- `pkd` kept a record of every process that had ever held a port, so its
+  memory grew with every dev server restart (#75).
