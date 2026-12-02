@@ -123,22 +123,7 @@ public partial class MainWindow
 
     private async Task StopThroughDaemonAsync(JsonObject target, string what)
     {
-        try
-        {
-            var outcome = await Pkd.CallAsync<JsonNode>("kill", new
-            {
-                target = target.DeepClone(),
-                mode = "graceful",
-                tree = true,
-                client = "tray",
-            }, TimeSpan.FromSeconds(15));
-            if (outcome?["failed"]?.AsArray() is { Count: > 0 } failed)
-                MessageBox.Show(this, $"{failed[0]?["error"]}", $"Could not stop {what}", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        catch (PkdException ex)
-        {
-            MessageBox.Show(this, ex.Message, $"Could not stop {what}", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        await DaemonActions.StopAsync(Pkd, target, what, this);
         await ReloadDaemonPageAsync();
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,7 +19,12 @@ public partial class MiniPortKillerWindow : Window
     private System.Windows.Threading.DispatcherTimer? _successTimer;
     private double _spinnerAngle = 0;
     private bool _isManualRefresh = false; // Track manual refresh vs auto-refresh
-    private bool _isClosing = false; // Track if window is closing to prevent UI updates
+    private bool _isClosing = false;
+    private JsonNode? _services;
+    private JsonNode? _routes;
+    private bool _daemonLoading;
+    private PkdClient Pkd => App.Services.GetRequiredService<PkdClient>();
+    private bool DaemonOn => _services is not null; // Track if window is closing to prevent UI updates
 
     public MiniPortKillerWindow()
     {
@@ -77,12 +83,13 @@ public partial class MiniPortKillerWindow : Window
         {
             Interval = TimeSpan.FromSeconds(2)
         };
-        _tunnelUpdateTimer.Tick += (s, e) => UpdateTunnelsList();
+        _tunnelUpdateTimer.Tick += (s, e) => { UpdateTunnelsList(); _ = ReloadServicesAsync(); };
         _tunnelUpdateTimer.Start();
 
         // Initial refresh when window opens
         Loaded += async (s, e) => 
         {
+            _ = ReloadServicesAsync();
             await _viewModel.RefreshPortsCommand.ExecuteAsync(null);
             UpdatePortList();
             UpdateTunnelsList();
@@ -92,10 +99,70 @@ public partial class MiniPortKillerWindow : Window
         UpdateTunnelsList();
     }
 
+    /// <summary>Services by project and the route count, from the same pkd calls as the main window's pages</summary>
+    private async Task ReloadServicesAsync()
+    {
+        if (_isClosing || _daemonLoading) return;
+        _daemonLoading = true;
+        try
+        {
+            _services = await Pkd.CallAsync<JsonNode>("services.list", null);
+            _routes = _services is null ? null : await Pkd.CallAsync<JsonNode>("routes.list", null);
+        }
+        catch (PkdException)
+        {
+            _services = null;
+            _routes = null;
+        }
+        finally
+        {
+            _daemonLoading = false;
+        }
+        if (!_isClosing)
+            UpdatePortList();
+    }
+
+    private void ShowServices()
+    {
+        var groups = DaemonPages.Services(_services, SearchBox.Text.Trim(), DateTimeOffset.Now);
+        ServicesGroups.ItemsSource = groups;
+        ServicesScroll.Visibility = Visibility.Visible;
+        PortsList.Visibility = Visibility.Collapsed;
+        EmptyStateText.Text = "No services";
+        EmptyStateText.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var services = (_services?["services"]?.AsArray() ?? []).Count;
+        var routes = (_routes?.AsArray() ?? [])
+            .Count(r => DaemonPages.ActiveStates.Contains((string?)r?["state"]));
+        PortCountText.Text = $"{services} {(services == 1 ? "service" : "services")} · {routes} {(routes == 1 ? "route" : "routes")}";
+        CountSuffix.Visibility = Visibility.Collapsed;
+    }
+
+    private async void StopService_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DaemonRow { Target: { } target } row })
+        {
+            await DaemonActions.StopAsync(Pkd, target, row.Title, this);
+            await ReloadServicesAsync();
+        }
+    }
+
     private void UpdatePortList()
     {
         // Don't update UI if window is closing
         if (_isClosing) return;
+
+        // Safety check if controls aren't initialized yet
+        if (SearchBox == null || PortsList == null || PortCountText == null || EmptyStateText == null) return;
+
+        if (DaemonOn)
+        {
+            ShowServices();
+            return;
+        }
+        ServicesScroll.Visibility = Visibility.Collapsed;
+        PortsList.Visibility = Visibility.Visible;
+        EmptyStateText.Text = "No active ports";
+        CountSuffix.Visibility = Visibility.Visible;
         
         // Safety check if controls aren't initialized yet
         if (SearchBox == null || PortsList == null || PortCountText == null || EmptyStateText == null) return;

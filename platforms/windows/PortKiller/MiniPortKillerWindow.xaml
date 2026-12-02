@@ -145,7 +145,7 @@
                                  VerticalContentAlignment="Center"
                                  FontSize="13"
                                  TextChanged="SearchBox_TextChanged"/>
-                        <TextBlock Text="Search ports" IsHitTestVisible="False"
+                        <TextBlock Text="Search" IsHitTestVisible="False"
                                    Foreground="{DynamicResource FlyoutMutedBrush}"
                                    VerticalAlignment="Center" Margin="10,0,0,0">
                             <TextBlock.Style>
@@ -367,6 +367,52 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
+            <!-- Services by project, shown while pkd answers (the port list above is the fallback) -->
+            <ScrollViewer Grid.Row="2" x:Name="ServicesScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="6,0,6,6">
+                <ItemsControl x:Name="ServicesGroups">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FlyoutMutedBrush}"
+                                           Margin="8,10,8,4" Visibility="{Binding HasTitle, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="Row" MinHeight="44" Padding="8,0" CornerRadius="4" Background="Transparent">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="64"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Style="{StaticResource StatusDot}" Margin="0,0,10,0"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,4,8,4">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource FlyoutMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Port}" FontFamily="{DynamicResource MonoFont}" FontSize="12" FontWeight="Bold"
+                                                               VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <Button x:Name="StopButton" Grid.Column="3" Content="Stop" Height="28" HorizontalAlignment="Right" Visibility="Hidden"
+                                                            Background="{DynamicResource FlyoutDangerBrush}" BorderThickness="0" Cursor="Hand"
+                                                            Template="{StaticResource StopButtonTemplate}" Click="StopService_Click" Tag="{Binding}"/>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource FlyoutHoverBrush}"/>
+                                                    <Setter TargetName="StopButton" Property="Visibility" Value="Visible"/>
+                                                </Trigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
             <!-- Empty State Overlay -->
             <TextBlock Grid.Row="2" x:Name="EmptyStateText" Text="No active ports"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -445,7 +491,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="PortCountText" Text="0" FontSize="12" Foreground="{DynamicResource FlyoutMutedBrush}"/>
-                        <TextBlock Text=" listening ports" FontSize="12" Foreground="{DynamicResource FlyoutMutedBrush}"/>
+                        <TextBlock x:Name="CountSuffix" Text=" listening ports" FontSize="12" Foreground="{DynamicResource FlyoutMutedBrush}"/>
                     </StackPanel>
                     <Button Content="Open window" Click="OpenApp_Click" HorizontalAlignment="Right" Style="{StaticResource FlyButton}"/>
                 </Grid>
