@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -53,32 +54,33 @@ public partial class MainWindow : Window
         _trayIcon.Icon = CreateTrayIcon();
 
         // Setup context menu
-        var contextMenu = new ContextMenu
-        {
-            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(42, 42, 42)),
-            Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224))
-        };
+        var contextMenu = new ContextMenu();
+        contextMenu.SetResourceReference(FrameworkElement.StyleProperty, "AppContextMenu");
 
-        var openItem = new MenuItem { Header = "🪟  Open Main Window", FontWeight = FontWeights.SemiBold };
+        var openItem = new MenuItem { Header = "Open Main Window", FontWeight = FontWeights.SemiBold };
         openItem.Click += TrayOpenMain_Click;
+        StyleMenuItem(openItem);
         contextMenu.Items.Add(openItem);
         
-        contextMenu.Items.Add(new Separator());
+        contextMenu.Items.Add(NewSeparator());
 
-        var refreshItem = new MenuItem { Header = "○  Refresh", InputGestureText = "Ctrl+R" };
+        var refreshItem = new MenuItem { Header = "Refresh", InputGestureText = "Ctrl+R" };
         refreshItem.Click += TrayRefresh_Click;
+        StyleMenuItem(refreshItem);
         contextMenu.Items.Add(refreshItem);
 
-        var killAllItem = new MenuItem { Header = "✕  Kill All", InputGestureText = "Ctrl+K" };
+        var killAllItem = new MenuItem { Header = "Kill All", InputGestureText = "Ctrl+K" };
         killAllItem.Click += TrayKillAll_Click;
+        StyleMenuItem(killAllItem);
         contextMenu.Items.Add(killAllItem);
 
-        contextMenu.Items.Add(new Separator());
+        contextMenu.Items.Add(NewSeparator());
 
         // The privileged helper: pkd counts bytes per port only through it
         if (PortKiller.Services.DaemonAgent.IsBundled)
         {
             var helperItem = new MenuItem { Header = "Count Traffic per Port", IsCheckable = true };
+            StyleMenuItem(helperItem);
             helperItem.Click += async (_, _) =>
             {
                 var want = helperItem.IsChecked;
@@ -94,17 +96,29 @@ public partial class MainWindow : Window
             contextMenu.Items.Add(helperItem);
         }
 
-        var settingsItem = new MenuItem { Header = "⚙  Settings" };
+        var settingsItem = new MenuItem { Header = "Settings" };
         settingsItem.Click += TraySettings_Click;
+        StyleMenuItem(settingsItem);
         contextMenu.Items.Add(settingsItem);
 
-        var quitItem = new MenuItem { Header = "×  Quit", InputGestureText = "Ctrl+Q" };
+        var quitItem = new MenuItem { Header = "Quit", InputGestureText = "Ctrl+Q" };
         quitItem.Click += TrayQuit_Click;
+        StyleMenuItem(quitItem);
         contextMenu.Items.Add(quitItem);
 
         _trayIcon.ContextMenu = contextMenu;
         _trayIcon.TrayLeftMouseDown += TrayIcon_Click;
         PortKiller.Services.NotificationService.Instance.Attach(_trayIcon);
+    }
+
+    private static void StyleMenuItem(MenuItem item) =>
+        item.SetResourceReference(FrameworkElement.StyleProperty, "AppMenuItem");
+
+    private static Separator NewSeparator()
+    {
+        var separator = new Separator();
+        separator.SetResourceReference(FrameworkElement.StyleProperty, "AppSeparator");
+        return separator;
     }
 
     private System.Drawing.Icon CreateTrayIcon()
@@ -233,16 +247,38 @@ public partial class MainWindow : Window
                     PortsPanel.Visibility = Visibility.Visible;
                 }
                 
-                // Highlight selected button (optional enhancement)
-                foreach (var child in ((button.Parent as Panel)?.Children ?? new UIElementCollection(null, null)))
-                {
-                    if (child is Button btn)
-                    {
-                        btn.Background = System.Windows.Media.Brushes.Transparent;
-                    }
-                }
-                button.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(25, 52, 152, 219));
+                HighlightNav(button);
             }
+        }
+    }
+
+    /// <summary>The selected sidebar row is filled and semibold; the rest are plain</summary>
+    private void HighlightNav(Button selected)
+    {
+        foreach (var button in NavButtons(SidebarBorder))
+        {
+            if (button == selected)
+            {
+                button.SetResourceReference(BackgroundProperty, "NavSelectedBrush");
+                button.FontWeight = FontWeights.SemiBold;
+            }
+            else
+            {
+                button.ClearValue(BackgroundProperty);
+                button.ClearValue(FontWeightProperty);
+            }
+        }
+    }
+
+    private static IEnumerable<Button> NavButtons(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            if (child is Button { Tag: string } button)
+                yield return button;
+            else
+                foreach (var nested in NavButtons(child))
+                    yield return nested;
         }
     }
 
@@ -278,16 +314,17 @@ public partial class MainWindow : Window
         DetailAddress.Text = port.Address;
         DetailUser.Text = port.User;
         DetailCommand.Text = port.Command;
+        StopButton.Tag = port;
 
         // Update favorite button
         FavoriteButton.Content = _viewModel.IsFavorite(port.Port)
-            ? "⭐ Remove from Favorites"
-            : "⭐ Add to Favorites";
+            ? "Remove Favorite"
+            : "Add to Favorites";
 
         // Update watch button
         WatchButton.Content = _viewModel.IsWatched(port.Port)
-            ? "👁 Unwatch Port"
-            : "👁 Watch Port";
+            ? "Unwatch Port"
+            : "Watch Port";
     }
 
     private async void KillButton_Click(object sender, RoutedEventArgs e)
@@ -360,19 +397,9 @@ public partial class MainWindow : Window
         await _tunnelViewModel.StartTunnelAsync(port);
     }
 
-    // Window loaded event - enable blur for sidebar only
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            // Enable acrylic blur effect for the entire window (sidebar will show blur through transparency)
-            WindowBlurHelper.EnableAcrylicBlur(this, blurOpacity: 180, blurColor: 0x1A1A1A);
-        }
-        catch (Exception ex)
-        {
-            // Blur not supported on this system
-            System.Diagnostics.Debug.WriteLine($"Blur effect not supported: {ex.Message}");
-        }
+        HighlightNav(NavAllPorts);
     }
 
     // Keyboard shortcuts
@@ -441,9 +468,7 @@ public partial class MainWindow : Window
         // Update status bar
         var count = _tunnelViewModel.ActiveTunnelCount;
         TunnelStatusText.Text = $"{count} active tunnel(s)";
-        TunnelStatusDot.Fill = count > 0 
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(46, 204, 113))
-            : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 128, 128));
+        TunnelStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, count > 0 ? "UpBrush" : "StoppedBrush");
         
         // Update Stop All button visibility
         StopAllTunnelsButton.Visibility = _tunnelViewModel.Tunnels.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -465,9 +490,7 @@ public partial class MainWindow : Window
             
             var count = _tunnelViewModel.ActiveTunnelCount;
             TunnelStatusText.Text = $"{count} active tunnel(s)";
-            TunnelStatusDot.Fill = count > 0 
-                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(46, 204, 113))
-                : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 128, 128));
+            TunnelStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, count > 0 ? "UpBrush" : "StoppedBrush");
             
             StopAllTunnelsButton.Visibility = _tunnelViewModel.Tunnels.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         });
@@ -615,6 +638,7 @@ public partial class MainWindow : Window
                         Header = $"● :{port.Port}  {port.ProcessName} (PID: {port.Pid})",
                         Tag = port
                     };
+                    StyleMenuItem(portMenuItem);
                     portMenuItem.Click += async (s, e) =>
                     {
                         var menuItem = s as MenuItem;

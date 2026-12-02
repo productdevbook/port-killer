@@ -28,7 +28,7 @@ public partial class MainWindow
     {
         _daemonPage = page;
         _daemonData = null;
-        DaemonHeader.Text = page.GetTitle();
+        HeaderText.Text = page.GetTitle();
         ExposeForm.Visibility = page == SidebarItem.Routes ? Visibility.Visible : Visibility.Collapsed;
         if (page == SidebarItem.Routes && ExposeViaCombo.Items.Count == 0)
         {
