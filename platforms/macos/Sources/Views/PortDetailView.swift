@@ -43,29 +43,29 @@ struct PortDetailView: View {
             .padding(18)
         }
         .background(Theme.Colors.surfaceCard)
-        .confirmationDialog(
-            "Kill Process",
-            isPresented: $showKillConfirmation
-        ) {
-            Button("Kill Process", role: .destructive) {
+        .sheet(isPresented: $showKillConfirmation) {
+            ConfirmStopSheet(port: port, warnings: stopWarnings) { mode in
                 Task {
-                    await appState.killPort(port)
+                    switch mode {
+                    case .graceful: await appState.killPort(port)
+                    case .force: await appState.killPort(port, force: true)
+                    case .deep: await appState.killPortDeep(port)
+                    }
                 }
             }
-            Button("Force Kill (SIGKILL)", role: .destructive) {
-                Task {
-                    await appState.killPort(port, force: true)
-                }
-            }
-            Button("Deep Kill (+ Connections)", role: .destructive) {
-                Task {
-                    await appState.killPortDeep(port)
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Are you sure you want to kill \(port.processName) on port \(String(port.port))?")
         }
+    }
+
+    /// What else stopping this port takes down
+    private var stopWarnings: [String] {
+        var notes: [String] = []
+        for exposure in exposures {
+            notes.append("Public link \(exposure.publicURL.shortenedTunnelURL) goes offline.")
+        }
+        if appState.tunnelManager.tunnelState(for: port.port) != nil {
+            notes.append("The quick tunnel on :\(String(port.port)) stops serving.")
+        }
+        return notes
     }
 
     private var header: some View {

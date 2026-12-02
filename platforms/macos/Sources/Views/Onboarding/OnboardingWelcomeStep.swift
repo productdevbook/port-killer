@@ -5,19 +5,24 @@ struct OnboardingWelcomeStep: View {
         VStack(spacing: 20) {
             Spacer()
 
-            Image(systemName: "network")
-                .font(.system(size: 56))
-                .foregroundColor(.accentColor)
+            // The app's plug mark, in the design's outlined tile
+            Image(systemName: "powerplug.fill")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(Theme.Colors.brand)
+                .frame(width: 64, height: 64)
+                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.Colors.surfaceCard))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.Colors.brand, lineWidth: 2))
 
-            Text("Welcome to PortKiller")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+            VStack(spacing: 8) {
+                Text("Welcome to PortKiller")
+                    .font(.system(size: 24, weight: .bold))
 
-            Text("Find and kill processes on any port.\nManage your development servers with ease.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(4)
+                Text("Find and stop what is listening on any port.\nManage your dev servers, databases and routes.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.Colors.muted)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+            }
 
             Spacer()
         }

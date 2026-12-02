@@ -14,7 +14,7 @@ struct AutoKillSettingsSection: View {
                         Text("Automatically kill processes after a timeout")
                             .fontWeight(.medium)
                         Text("Rules are checked on each port scan cycle")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -87,7 +87,7 @@ struct AutoKillSettingsSection: View {
                         }
                         Text("Timeout: \(rule.timeoutMinutes) min")
                     }
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 }
 

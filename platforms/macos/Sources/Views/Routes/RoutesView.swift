@@ -204,32 +204,31 @@ struct ExposeSheet: View {
     }
 
     var body: some View {
-        Form {
-            TextField("Local port", text: $port)
-            Picker("Through", selection: $via) {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetTitle(title: "Expose a port", subtitle: "Share a local port. The route keeps running after the app quits.")
+
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Local port")
+                TextField("3000", text: $port)
+                    .pkField()
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Through")
                 ForEach(PKDRouteStart.exposeProviders, id: \.via) { provider in
-                    Text(provider.title).tag(provider.via)
+                    ChoiceCard(name: provider.title, selected: via == provider.via) { via = provider.via }
                 }
                 ForEach(custom, id: \.self) { name in
-                    Text(name).tag("custom:\(name)")
+                    ChoiceCard(name: name, signature: "custom", selected: via == "custom:\(name)") { via = "custom:\(name)" }
                 }
             }
-        }
-        .task {
-            let client = PKDClient()
-            let configured = await Task.detached {
-                ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
-            }.value
-            custom = configured + Self.builtinProviders.filter { !configured.contains($0) }
-        }
-        .formStyle(.grouped)
-        .frame(width: 360)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Expose") {
+
+            SheetFooter(
+                actionTitle: "Expose",
+                actionDisabled: portNumber == nil || starting,
+                onCancel: { dismiss() },
+                onAction: {
                     guard let portNumber else { return }
                     starting = true
                     Task {
@@ -237,8 +236,15 @@ struct ExposeSheet: View {
                         dismiss()
                     }
                 }
-                .disabled(portNumber == nil || starting)
-            }
+            )
+        }
+        .pkSheet(width: 460)
+        .task {
+            let client = PKDClient()
+            let configured = await Task.detached {
+                ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
+            }.value
+            custom = configured + Self.builtinProviders.filter { !configured.contains($0) }
         }
     }
 }

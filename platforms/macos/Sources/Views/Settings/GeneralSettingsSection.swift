@@ -28,9 +28,10 @@ struct GeneralSettingsSection: View {
                         Text("Launch at Login")
                             .fontWeight(.medium)
                         Text("Start PortKiller when you log in")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
             }
@@ -66,7 +67,7 @@ struct GeneralSettingsSection: View {
                         Text("Refresh every")
                             .fontWeight(.medium)
                         Text("How often the port list is scanned (with pkd running, changes show at once)")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
 
@@ -107,7 +108,7 @@ extension GeneralSettingsSection {
                     Text(helperError ?? (helperInstalled
                         ? "The helper is installed: every listening port shows its process"
                         : "Ports opened by root or other accounts show no process until a small helper is installed (asks for your password)"))
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(helperError == nil ? .secondary : Theme.Colors.statusError)
                 }
                 Spacer()

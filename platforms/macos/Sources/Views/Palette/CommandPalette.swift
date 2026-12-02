@@ -79,32 +79,59 @@ struct CommandPalette: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Type a page, a port or an action…", text: $query)
-                .textFieldStyle(.plain)
-                .font(.title3)
-                .padding(Spacing.lg)
-                .focused($focused)
-                .onSubmit { run(at: selection) }
-                .onChange(of: query) { selection = 0 }
+            HStack(spacing: 12) {
+                TextField("Type a page, a port or an action…", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 20))
+                    .focused($focused)
+                    .onSubmit { run(at: selection) }
+                    .onChange(of: query) { selection = 0 }
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 60)
 
-            Divider()
+            Divider().overlay(Theme.Colors.border)
 
             ScrollViewReader { proxy in
-                List {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        row(item, selected: index == selection)
-                            .id(item.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture { run(at: index) }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        let rows = Array(items.enumerated())
+                        ForEach(rows, id: \.element.id) { index, item in
+                            if index == 0 || section(item) != section(rows[index - 1].element) {
+                                SectionLabel(section(item))
+                                    .padding(.horizontal, 12)
+                                    .padding(.top, 10)
+                                    .padding(.bottom, 4)
+                            }
+                            row(item, selected: index == selection)
+                                .id(item.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture { run(at: index) }
+                        }
                     }
+                    .padding(8)
                 }
-                .listStyle(.plain)
                 .onChange(of: selection) { _, index in
                     if items.indices.contains(index) { proxy.scrollTo(items[index].id) }
                 }
             }
+
+            Divider().overlay(Theme.Colors.border)
+
+            HStack(spacing: 18) {
+                hint("⏎", "run")
+                hint("↑↓", "move")
+                hint("esc", "close")
+                Spacer()
+                Text("Same verbs as pk")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.Colors.muted)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
         }
-        .frame(width: 560, height: 380)
+        .frame(width: 640, height: 460)
+        .background(Theme.Colors.surfaceWindow)
         .onAppear { focused = true }
         .onKeyPress(.downArrow) {
             selection = min(selection + 1, max(items.count - 1, 0))
@@ -118,35 +145,55 @@ struct CommandPalette: View {
             dismiss()
             return .handled
         }
-        .confirmationDialog("Kill Process", isPresented: Binding(get: { confirmKill != nil }, set: { if !$0 { confirmKill = nil } })) {
-            Button("Kill Process", role: .destructive) {
-                if let port = confirmKill { kill(port) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
+        .sheet(isPresented: Binding(get: { confirmKill != nil }, set: { if !$0 { confirmKill = nil } })) {
             if let port = confirmKill {
-                Text("Kill \(port.processName) on port \(String(port.port))?")
+                ConfirmStopSheet(port: port) { mode in
+                    Task {
+                        switch mode {
+                        case .graceful: await appState.killPort(port)
+                        case .force: await appState.killPort(port, force: true)
+                        case .deep: await appState.killPortDeep(port)
+                        }
+                    }
+                    dismiss()
+                }
             }
         }
     }
 
-    private func row(_ item: PaletteItem, selected: Bool) -> some View {
-        HStack(spacing: Spacing.lg) {
-            Image(systemName: item.icon)
-                .frame(width: Sizing.statusDot * 2)
-                .foregroundStyle(.secondary)
-            Text(item.title)
-                .textStyle(.rowTitle)
-            Spacer()
-            if let subtitle = item.subtitle {
-                Text(subtitle)
-                    .textStyle(.metadata)
-                    .foregroundStyle(.secondary)
-            }
+    private func section(_ item: PaletteItem) -> String {
+        switch item.action {
+        case .go, .refresh: "Pages and actions"
+        case .show(let port), .kill(let port), .share(let port), .open(let port): ":\(String(port.port)) \(port.processName)"
         }
-        .padding(.vertical, Spacing.xs)
-        .padding(.horizontal, Spacing.sm)
-        .background(RoundedRectangle(cornerRadius: Radius.sm).fill(selected ? Theme.Colors.selected : .clear))
+    }
+
+    private func hint(_ key: String, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Text(key).font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Theme.Colors.chipLocal.fg)
+            Text(text).font(.system(size: 12)).foregroundStyle(Theme.Colors.muted)
+        }
+    }
+
+    private func row(_ item: PaletteItem, selected: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: item.icon)
+                .frame(width: 18)
+                .foregroundStyle(Theme.Colors.muted)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.system(size: 14, weight: .medium))
+                if let subtitle = item.subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.Colors.muted)
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 46)
+        .background(RoundedRectangle(cornerRadius: 9).fill(selected ? Theme.Colors.sidebarSelected : .clear))
     }
 
     private func run(at index: Int) {

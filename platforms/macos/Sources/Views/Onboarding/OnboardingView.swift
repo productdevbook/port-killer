@@ -9,7 +9,6 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Content
             Group {
                 switch currentStep {
                 case 0: OnboardingWelcomeStep()
@@ -21,57 +20,42 @@ struct OnboardingView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Divider()
-
-            // Navigation
-            HStack {
-                // Step indicators
+            HStack(spacing: 10) {
                 HStack(spacing: Spacing.sm) {
                     ForEach(0..<totalSteps, id: \.self) { step in
                         Circle()
-                            .fill(step == currentStep ? Color.accentColor : Color.secondary.opacity(0.3))
+                            .fill(step == currentStep ? Theme.Colors.brand : Theme.Colors.border)
                             .frame(width: 7, height: 7)
                     }
                 }
 
                 Spacer()
 
-                HStack(spacing: Spacing.lg) {
-                    if currentStep > 0 {
-                        Button("Back") {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                currentStep -= 1
-                            }
-                        }
-                        .controlSize(.large)
+                if currentStep > 0 {
+                    Button("Back") {
+                        withAnimation(.easeInOut(duration: 0.2)) { currentStep -= 1 }
                     }
+                    .buttonStyle(.pk(.secondary, height: 40))
+                }
 
-                    if currentStep < totalSteps - 1 {
-                        Button("Skip") {
-                            completeOnboarding()
-                        }
-                        .controlSize(.large)
-                        .foregroundStyle(.secondary)
+                if currentStep < totalSteps - 1 {
+                    Button("Skip") { completeOnboarding() }
+                        .buttonStyle(.pk(.secondary, height: 40))
 
-                        Button("Next") {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                currentStep += 1
-                            }
-                        }
-                        .controlSize(.large)
-                        .buttonStyle(.borderedProminent)
-                    } else {
-                        Button("Get Started") {
-                            completeOnboarding()
-                        }
-                        .controlSize(.large)
-                        .buttonStyle(.borderedProminent)
+                    Button("Next") {
+                        withAnimation(.easeInOut(duration: 0.2)) { currentStep += 1 }
                     }
+                    .buttonStyle(.pk(.primary, height: 40))
+                } else {
+                    Button("Start") { completeOnboarding() }
+                        .buttonStyle(.pk(.primary, height: 40))
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 20)
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 560, height: 480)
+        .background(Theme.Colors.surfaceWindow)
     }
 
     private func completeOnboarding() {

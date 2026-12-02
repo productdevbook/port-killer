@@ -29,7 +29,7 @@ struct ShortcutsSection: View {
                             Text("Toggle Main Window")
                                 .fontWeight(.medium)
                             Text("Show or hide the PortKiller window")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }
 
@@ -42,7 +42,7 @@ struct ShortcutsSection: View {
                             KeyboardShortcuts.reset(.toggleMainWindow)
                         } label: {
                             Image(systemName: "arrow.counterclockwise")
-                                .font(.caption)
+                                .font(.system(size: 12))
                         }
                         .buttonStyle(.borderless)
                         .help("Reset to default (⌘⇧P)")
@@ -63,7 +63,7 @@ struct ShortcutsSection: View {
                                 Text("Accessibility Required")
                                     .fontWeight(.medium)
                                 Text("Global shortcuts need Accessibility permission")
-                                    .font(.caption)
+                                    .font(.system(size: 12))
                                     .foregroundStyle(.secondary)
                             }
 

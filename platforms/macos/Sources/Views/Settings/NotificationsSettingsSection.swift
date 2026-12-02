@@ -12,7 +12,7 @@ struct NotificationsSettingsSection: View {
                         Text("Notify on new ports by process type")
                             .fontWeight(.medium)
                         Text("Get notified when a port opens for selected process types")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -43,7 +43,9 @@ struct NotificationsSettingsSection: View {
                         .frame(width: 20)
                     Text(type.rawValue)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .toggleStyle(.switch)
         }
     }
 }

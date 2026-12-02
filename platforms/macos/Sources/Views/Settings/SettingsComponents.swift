@@ -36,7 +36,8 @@ struct SettingsGroup<Content: View>: View {
                     .font(.system(size: 15, weight: .bold))
             }
 
-            content
+            VStack(spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.Colors.surfaceCard)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Theme.Colors.border, lineWidth: 1))
@@ -58,7 +59,8 @@ struct SettingsRowContainer<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, Spacing.lg)
+            .padding(.vertical, Spacing.md)
+            .frame(minHeight: 56)
     }
 }
 
@@ -80,6 +82,7 @@ struct SettingsToggleRow: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.Colors.muted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
         }
@@ -115,7 +118,7 @@ struct SettingsButtonRow: View {
                     Spacer()
 
                     Image(systemName: "arrow.up.forward")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -153,7 +156,7 @@ struct SettingsLinkRow: View {
                     Spacer()
 
                     Image(systemName: "arrow.up.forward")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.tertiary)
                 }
             }

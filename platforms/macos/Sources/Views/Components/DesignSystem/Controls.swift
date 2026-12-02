@@ -24,9 +24,9 @@ struct PKButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let radius: CGFloat = height >= 34 ? 8 : 7
+        let radius: CGFloat = height >= 40 ? 10 : (height >= 34 ? 8 : 7)
         configuration.label
-            .font(.system(size: height >= 34 ? 13 : 12, weight: weight))
+            .font(.system(size: height >= 40 ? 14 : (height >= 34 ? 13 : 12), weight: weight))
             .foregroundStyle(foreground)
             .padding(.horizontal, height >= 34 ? 14 : 10)
             .frame(maxWidth: fullWidth ? .infinity : nil)

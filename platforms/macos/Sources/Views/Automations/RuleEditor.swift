@@ -20,66 +20,77 @@ struct RuleEditor: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Name", text: $draft.name)
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            TextField("Automation name", text: $draft.name)
+                .textFieldStyle(.plain)
+                .font(.system(size: 22, weight: .bold))
 
-            Section("When") {
-                Picker("Trigger", selection: $draft.trigger) {
-                    Text("A port opens").tag(Draft.TriggerKind.opened)
-                    Text("A port closes").tag(Draft.TriggerKind.closed)
-                    Text("A port is already taken").tag(Draft.TriggerKind.clash)
-                    Text("On a timer").tag(Draft.TriggerKind.every)
-                }
-                if draft.trigger == .every {
-                    Stepper("Every \(draft.everyMinutes) min", value: $draft.everyMinutes, in: 1...1440)
-                }
-            }
+            ScrollView {
+                VStack(spacing: 12) {
+                    FormBlock(label: "When", color: Theme.Colors.ruleWhen) {
+                        Picker("Trigger", selection: $draft.trigger) {
+                            Text("A port opens").tag(Draft.TriggerKind.opened)
+                            Text("A port closes").tag(Draft.TriggerKind.closed)
+                            Text("A port is already taken").tag(Draft.TriggerKind.clash)
+                            Text("On a timer").tag(Draft.TriggerKind.every)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        if draft.trigger == .every {
+                            Stepper("Every \(draft.everyMinutes) min", value: $draft.everyMinutes, in: 1...1440)
+                                .font(.system(size: 13))
+                        }
+                    }
 
-            Section("If") {
-                TextField("Ports", text: $draft.ports, prompt: Text("3000 or 3000-3999"))
-                TextField("Process name contains", text: $draft.process)
-                TextField("Project", text: $draft.project)
-                TextField("Idle for (minutes)", text: $draft.idleMinutes)
-                TextField("Up for over (minutes)", text: $draft.uptimeMinutes)
-                TextField("Memory over (MB)", text: $draft.memoryMegabytes)
-            }
+                    FormBlock(label: "If", color: Theme.Colors.ruleIf) {
+                        field("Ports", text: $draft.ports, prompt: "3000 or 3000-3999")
+                        field("Process name contains", text: $draft.process)
+                        field("Project", text: $draft.project)
+                        HStack(spacing: 8) {
+                            field("Idle (min)", text: $draft.idleMinutes)
+                            field("Up over (min)", text: $draft.uptimeMinutes)
+                            field("Memory (MB)", text: $draft.memoryMegabytes)
+                        }
+                    }
 
-            Section("Then") {
-                Toggle("Notify", isOn: $draft.notify)
-                if draft.notify {
-                    TextField("Message", text: $draft.message, prompt: Text("Default: what happened"))
+                    FormBlock(label: "Then", color: Theme.Colors.ruleThen) {
+                        Toggle("Notify", isOn: $draft.notify)
+                        if draft.notify {
+                            field("Message", text: $draft.message, prompt: "Default: what happened")
+                        }
+                        Toggle("Stop the process", isOn: $draft.kill)
+                        if draft.kill {
+                            Toggle("Force (no graceful shutdown)", isOn: $draft.force)
+                        }
+                        field("Webhook URL", text: $draft.webhook, prompt: "https://…")
+                        field("Run command", text: $draft.command, prompt: "PK_PORT, PK_PID, PK_EVENT are set")
+                    }
                 }
-                Toggle("Stop the process", isOn: $draft.kill)
-                if draft.kill {
-                    Toggle("Force (no graceful shutdown)", isOn: $draft.force)
-                }
-                TextField("Webhook URL", text: $draft.webhook, prompt: Text("https://…"))
-                TextField("Run command", text: $draft.command, prompt: Text("PK_PORT, PK_PID, PK_EVENT are set"))
             }
 
             if let problem = draft.problem {
                 Text(problem)
+                    .font(.system(size: 12))
                     .foregroundStyle(Theme.Colors.statusError)
-                    .textStyle(.rowSubtitle)
             }
-        }
-        .formStyle(.grouped)
-        .frame(width: 440, height: 560)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save") {
+
+            SheetFooter(
+                actionTitle: "Save",
+                actionDisabled: draft.rule == nil,
+                onCancel: { dismiss() },
+                onAction: {
                     guard let rule = draft.rule else { return }
                     onSave(rule)
                     dismiss()
                 }
-                .disabled(draft.rule == nil)
-            }
+            )
         }
+        .pkSheet(width: 520, height: 640)
+    }
+
+    private func field(_ title: String, text: Binding<String>, prompt: String? = nil) -> some View {
+        TextField(title, text: text, prompt: prompt.map { Text($0) })
+            .pkField()
     }
 }
 
