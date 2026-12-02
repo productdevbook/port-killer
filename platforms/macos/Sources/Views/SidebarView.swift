@@ -84,8 +84,8 @@ struct SidebarView: View {
                 }
 
                 Text("\(favoritesCount)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(minWidth: 20)
             }
         } icon: {
@@ -127,8 +127,8 @@ struct SidebarView: View {
                 }
 
                 Text("\(watchedCount)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(minWidth: 20)
             }
         } icon: {
@@ -157,8 +157,8 @@ struct SidebarView: View {
                 StatusDot(color: appState.portForwardManager.allConnected && !appState.portForwardManager.connections.isEmpty ? Theme.Colors.statusSuccess : Theme.Colors.statusIdle)
 
                 Text("\(appState.portForwardManager.connections.count)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(minWidth: 20)
             }
         } icon: {
@@ -183,8 +183,8 @@ struct SidebarView: View {
 
                 let totalCount = appState.tunnelManager.tunnels.count + appState.namedTunnelManager.tunnels.count
                 Text("\(totalCount)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .frame(minWidth: 20)
             }
         } icon: {
@@ -202,8 +202,8 @@ struct SidebarView: View {
                 Text(item.title)
                 Spacer()
                 Text("\(count)")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
             }
         } icon: {
             Image(systemName: item.icon)
