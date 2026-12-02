@@ -12,12 +12,85 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .. import pkd  # noqa: E402
-from . import model  # noqa: E402
+from . import model, theme  # noqa: E402
 
 APP_ID = "com.portkiller.Window"
+
+NAV = (
+    ("services", "Services"),
+    ("ports", "Ports"),
+    ("routes", "Routes"),
+    ("activity", "Activity"),
+)
+
+
+def label(text, *classes, xalign=0.0, **kw):
+    """A plain label with css classes (no markup: text is shown as is)"""
+    widget = Gtk.Label(label=text, xalign=xalign, **kw)
+    for c in classes:
+        widget.add_css_class(c)
+    return widget
+
+
+def dot(state):
+    """Status dot: 'up', 'warn', 'down' or 'stopped'; always next to a word or the row's text"""
+    widget = Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+    widget.add_css_class("pk-dot")
+    widget.add_css_class(state)
+    return widget
+
+
+def chip(text, kind="local", large=False):
+    widget = label(text, "pk-chip", kind, xalign=0.5, valign=Gtk.Align.CENTER)
+    if large:
+        widget.add_css_class("lg")
+    return widget
+
+
+def hbox(spacing=12, *children, **kw):
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=spacing, **kw)
+    for c in children:
+        box.append(c)
+    return box
+
+
+def card():
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN)
+    box.add_css_class("pk-card")
+    return box
+
+
+def row_box(first, *children):
+    box = hbox(12, *children)
+    box.add_css_class("pk-row")
+    if first:
+        box.add_css_class("first")
+    return box
+
+
+def spacer():
+    return Gtk.Box(hexpand=True)
+
+
+def load_theme(window):
+    """One stylesheet for both color schemes: rebuilt when libadwaita's scheme flips"""
+    provider = Gtk.CssProvider()
+    manager = Adw.StyleManager.get_default()
+
+    def apply(*_args):
+        css = theme.build_css(manager.get_dark())
+        try:
+            provider.load_from_string(css)
+        except AttributeError:  # GTK before 4.12
+            provider.load_from_data(css.encode())
+    apply()
+    manager.connect("notify::dark", apply)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    window.add_css_class("pk-window")
 
 
 def in_background(work, done):
@@ -44,9 +117,9 @@ class Page(Gtk.ScrolledWindow):
 
     def __init__(self, empty_title, empty_body, icon):
         super().__init__(vexpand=True)
-        self.clamp = Adw.Clamp(maximum_size=860, margin_top=12, margin_bottom=24,
-                               margin_start=12, margin_end=12)
-        self.column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        self.clamp = Adw.Clamp(maximum_size=980, margin_top=4, margin_bottom=24,
+                               margin_start=22, margin_end=22)
+        self.column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         self.clamp.set_child(self.column)
         self.empty = Adw.StatusPage(title=empty_title, description=empty_body, icon_name=icon)
         self.set_child(self.clamp)
@@ -68,10 +141,11 @@ class Window(Adw.ApplicationWindow):
         self.query = ""
         self.data = {"services": None, "ports": None, "routes": None, "events": None}
 
+        load_theme(self)
         self.toasts = Adw.ToastOverlay()
-        view = Adw.ToolbarView()
-        self.toasts.set_child(view)
         self.set_content(self.toasts)
+        split = Adw.NavigationSplitView(min_sidebar_width=200, max_sidebar_width=240, sidebar_width_fraction=0.24)
+        self.toasts.set_child(split)
 
         self.stack = Adw.ViewStack()
         self.services = Page("No Services", "Dev servers, databases and containers show up here", "view-grid-symbolic")
@@ -83,14 +157,31 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_titled_with_icon(self.routes, "routes", "Routes", "send-to-symbolic")
         self.stack.add_titled_with_icon(self.activity, "activity", "Activity", "document-open-recent-symbolic")
 
+        # Sidebar: the four pages with their counts
+        side = Adw.ToolbarView()
+        side_header = Adw.HeaderBar()
+        side_header.set_title_widget(label("PortKiller", "pk-brand"))
+        side.add_top_bar(side_header)
+        self.nav = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.nav.add_css_class("pk-nav")
+        self.counts = {}
+        for name, title in NAV:
+            count = label("", "pk-count", xalign=1.0)
+            self.counts[name] = count
+            item = Gtk.ListBoxRow(name=name)
+            item.set_child(hbox(8, label(title, hexpand=True), count))
+            self.nav.append(item)
+        self.nav.connect("row-selected", self.on_nav)
+        side.set_content(self.nav)
+        side_page = Adw.NavigationPage(child=side, title="PortKiller")
+        side_page.add_css_class("pk-sidebar")
+        split.set_sidebar(side_page)
+
+        # Content: title, search and the one strong action, then the page
+        view = Adw.ToolbarView()
         header = Adw.HeaderBar()
-        header.set_title_widget(Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE))
-        search = Gtk.SearchEntry(placeholder_text="Filter")
-        search.connect("search-changed", self.on_search)
-        header.pack_start(search)
-        expose = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Expose a port")
-        expose.connect("clicked", lambda _b: self.expose_dialog())
-        header.pack_end(expose)
+        header.set_title_widget(Gtk.Box())
+        header.set_show_title(False)
         menu = Gio.Menu()
         menu.append("Privileged Helper…", "win.helper")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
@@ -102,7 +193,21 @@ class Window(Adw.ApplicationWindow):
         self.banner = Adw.Banner(title="PortKiller's daemon is not running", button_label="Start It")
         self.banner.connect("button-clicked", lambda _b: (pkd.ensure_running(), GLib.timeout_add_seconds(3, self.reload_once)))
         view.add_top_bar(self.banner)
-        view.set_content(self.stack)
+
+        self.title = label("Services", "pk-title", hexpand=True)
+        search = Gtk.SearchEntry(placeholder_text="Search", width_chars=26, valign=Gtk.Align.CENTER)
+        search.add_css_class("pk-search")
+        search.connect("search-changed", self.on_search)
+        expose = Gtk.Button(label="Expose…", tooltip_text="Share a local port")
+        expose.add_css_class("pk-strong")
+        expose.connect("clicked", lambda _b: self.expose_dialog())
+        top = hbox(10, self.title, search, expose, margin_start=22, margin_end=22, margin_top=2, margin_bottom=12)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        body.append(top)
+        body.append(self.stack)
+        view.set_content(body)
+        split.set_content(Adw.NavigationPage(child=view, title="PortKiller"))
+        self.nav.select_row(self.nav.get_row_at_index(0))
 
         self.subscription = pkd.Subscription(
             on_change=lambda: GLib.idle_add(self.reload_once),
@@ -146,90 +251,148 @@ class Window(Adw.ApplicationWindow):
         self.query = entry.get_text().strip()
         self.render()
 
+    def on_nav(self, _listbox, row):
+        if row is None:
+            return
+        name = row.get_name()
+        self.stack.set_visible_child_name(name)
+        self.title.set_label(dict(NAV)[name])
+
     def render(self):
         self.render_services()
         self.render_ports()
         self.render_routes()
         self.render_activity()
 
+    def set_count(self, name, n):
+        self.counts[name].set_label(str(n) if n else "")
+
     # ---- pages -------------------------------------------------------------
 
     def render_services(self):
-        groups = []
+        cards = []
+        inventory = self.data["services"] or {}
+        self.set_count("services", len(inventory.get("services", [])))
+        chips_by_port = model.routes_by_port(self.data["routes"])
         for project, services in model.service_groups(self.data["services"], self.query):
-            group = Adw.PreferencesGroup(
-                title=GLib.markup_escape_text(project["name"] if project else "Other"),
-                description=GLib.markup_escape_text(model.project_subtitle(project)) if project else None,
-            )
-            if project and len(services) > 1:
-                stop_all = Gtk.Button(label="Stop All", valign=Gtk.Align.CENTER)
-                stop_all.add_css_class("flat")
-                stop_all.connect("clicked", lambda _b, p=project: self.stop({"type": "project", "value": p["id"]}, p["name"]))
-                group.set_header_suffix(stop_all)
-            for s in services:
-                row = Adw.ActionRow(title=GLib.markup_escape_text(s["name"]),
-                                    subtitle=GLib.markup_escape_text(model.service_subtitle(s)))
-                if s.get("runtime") and s["runtime"] != "unknown":
-                    tag = Gtk.Label(label=s["runtime"], valign=Gtk.Align.CENTER)
-                    tag.add_css_class("dim-label")
-                    row.add_suffix(tag)
-                row.add_suffix(self.stop_button(lambda s=s: self.stop({"type": "service", "value": s["id"]}, s["name"])))
-                group.add(row)
-            groups.append(group)
-        self.services.show(groups)
+            box = card()
+            head = hbox(10, label(project["name"] if project else "Other", "pk-card-title"),
+                        label(model.project_meta(project or {}, len(services)), "pk-card-meta",
+                              ellipsize=3, valign=Gtk.Align.BASELINE_FILL),
+                        spacer())
+            head.add_css_class("pk-card-head")
+            if project:
+                stop_all = self.stop_button(
+                    lambda p=project: self.stop({"type": "project", "value": p["id"]}, p["name"]),
+                    tooltip="Stop everything in this project")
+                head.append(stop_all)
+            box.append(head)
+            for i, s in enumerate(services):
+                text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                text.append(label(s["name"], "pk-row-title", ellipsize=3))
+                sub = model.service_sub(s)
+                if sub:
+                    text.append(label(sub, "pk-row-sub", ellipsize=3))
+                chips = hbox(4, hexpand=True, valign=Gtk.Align.CENTER)
+                for port in s.get("ports", []):
+                    for kind, text_ in chips_by_port.get(port, []):
+                        chips.append(chip(text_, kind))
+                row = row_box(i == 0, dot("up"), text,
+                              label(model.service_ports(s), "pk-port", width_chars=7, valign=Gtk.Align.CENTER),
+                              chips,
+                              label(model.uptime(s.get("started_at")), "pk-uptime", xalign=1.0, width_chars=5,
+                                    valign=Gtk.Align.CENTER),
+                              self.stop_button(lambda s=s: self.stop({"type": "service", "value": s["id"]}, s["name"]),
+                                               secondary=True))
+                box.append(row)
+            cards.append(box)
+        self.services.show(cards)
 
     def render_ports(self):
         rows = model.port_rows(self.data["ports"], self.query)
+        self.set_count("ports", len(rows))
         if not rows:
             self.ports.show([])
             return
-        group = Adw.PreferencesGroup()
-        for r in rows:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(r["title"]),
-                                subtitle=GLib.markup_escape_text(r["subtitle"]))
-            if r["pid"]:
-                row.add_suffix(self.stop_button(lambda r=r: self.stop({"type": "pid", "value": r["pid"]}, f":{r['port']}"), label="Kill"))
-            group.add(row)
-        self.ports.show([group])
+        box = card()
+        grid = Gtk.Grid()
+        for col, title in enumerate(("PORT", "PROCESS", "PID", "USER", "ADDRESS", "")):
+            head = label(title, "pk-th", *(["first"] if col == 0 else []), hexpand=col == 4)
+            grid.attach(head, col, 0, 1, 1)
+        for i, r in enumerate(rows, start=1):
+            dim = ["dim"] if r["system"] else []
+            cells = [
+                hbox(8, dot("stopped" if r["system"] else "up"), label(f":{r['port']}", "pk-port", *dim)),
+                label(r["process"], "pk-td", *dim, ellipsize=3, max_width_chars=28),
+                label(str(r["pid"] or "—"), "pk-td", "mono", *dim),
+                label(r["user"] or "—", "pk-td", *dim),
+                label(r["address"] or "—", "pk-td", "mono", *dim),
+                self.stop_button(lambda r=r: self.stop({"type": "pid", "value": r["pid"]}, f":{r['port']}"), label="Kill")
+                if r["pid"] else Gtk.Box(),
+            ]
+            for col, cell in enumerate(cells):
+                cell.set_margin_top(7)
+                cell.set_margin_bottom(7)
+                cell.set_valign(Gtk.Align.CENTER)
+                cell.set_halign(Gtk.Align.START if col < 5 else Gtk.Align.END)
+                cell.set_margin_start(16 if col == 0 else 8)
+                cell.set_margin_end(16 if col == 5 else 8)
+                grid.attach(cell, col, i, 1, 1)
+        grid.set_hexpand(True)
+        box.append(grid)
+        self.ports.show([box])
 
     def render_routes(self):
         routes = [r for r in model.sorted_routes(self.data["routes"])
                   if model.matches(self.query, model.route_title(r), r.get("address"))]
+        self.set_count("routes", sum(1 for r in (self.data["routes"] or []) if r.get("state") in model.ACTIVE))
         if not routes:
             self.routes.show([])
             return
-        group = Adw.PreferencesGroup()
-        for r in routes:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(model.route_title(r)),
-                                subtitle=GLib.markup_escape_text(model.route_subtitle(r)))
-            row.set_subtitle_selectable(True)
+        box = card()
+        for i, r in enumerate(routes):
+            parts = model.route_parts(r)
+            trail = [chip(parts["from"], large=True), label("→", "pk-muted"),
+                     chip(parts["via"], parts["kind"], large=True)]
+            if parts["to"]:
+                trail += [label("→", "pk-muted"), chip(parts["to"], parts["kind"], large=True)]
+            row = row_box(i == 0, dot(parts["dot"]), hbox(8, *trail), spacer(),
+                          label(parts["state"], "pk-state", parts["dot"], ellipsize=3, max_width_chars=36))
             if r.get("state") in model.ACTIVE:
                 if r.get("address"):
                     copy = Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Copy address")
-                    copy.add_css_class("flat")
+                    copy.add_css_class("pk-icon")
                     copy.connect("clicked", lambda _b, a=r["address"]: (self.get_clipboard().set(a), self.toast("Copied")))
-                    row.add_suffix(copy)
-                row.add_suffix(self.stop_button(lambda r=r: self.stop_route(r["id"])))
-            group.add(row)
-        self.routes.show([group])
+                    row.append(copy)
+                row.append(self.stop_button(lambda r=r: self.stop_route(r["id"]), secondary=True))
+            box.append(row)
+        self.routes.show([box])
 
     def render_activity(self):
+        self.set_count("activity", len(self.data["events"] or []))
         events = [e for e in (self.data["events"] or [])
                   if model.matches(self.query, e.get("text"), e.get("process"), e.get("kind"))]
         if not events:
             self.activity.show([])
             return
-        group = Adw.PreferencesGroup()
-        for e in events:
+        box = card()
+        for i, e in enumerate(events):
             item = model.event_row(e)
-            group.add(Adw.ActionRow(title=GLib.markup_escape_text(item["title"]),
-                                    subtitle=GLib.markup_escape_text(item["subtitle"])))
-        self.activity.show([group])
+            badge = label(item["badge"], "pk-badge", *([item["badge_class"]] if item["badge_class"] else []),
+                          xalign=0.5, valign=Gtk.Align.CENTER)
+            box.append(row_box(
+                i == 0,
+                label(item["time"], "pk-time", valign=Gtk.Align.CENTER), badge,
+                label(item["text"], hexpand=True, ellipsize=3, valign=Gtk.Align.CENTER),
+                label(item["who"], "pk-row-sub", xalign=1.0, valign=Gtk.Align.CENTER)))
+        self.activity.show([box])
 
     # ---- actions -----------------------------------------------------------
 
-    def stop_button(self, action, label="Stop"):
-        button = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+    def stop_button(self, action, label="Stop", secondary=False, tooltip=None):
+        button = Gtk.Button(label=label, valign=Gtk.Align.CENTER, tooltip_text=tooltip)
+        button.add_css_class("pk-btn")
+        button.add_css_class("pk-secondary" if secondary else "pk-destructive")
         button.connect("clicked", lambda _b: action())
         return button
 
@@ -345,12 +508,16 @@ class Window(Adw.ApplicationWindow):
 
 class App(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
-    def do_activate(self):
-        # A second launch (from the tray) brings the open window forward
+    def do_command_line(self, command_line):
+        # A second launch (from the tray) brings the open window forward;
+        # --expose (the tray's "Expose…") also opens the Expose dialog
         window = self.get_active_window() or Window(self)
         window.present()
+        if "--expose" in command_line.get_arguments()[1:]:
+            window.expose_dialog()
+        return 0
 
 
 def main():

@@ -65,11 +65,11 @@ button.pk-icon:hover { background-color: $raised; color: $ink; }
 button.suggested-action { background-color: $brand; background-image: none; color: $on_brand; font-weight: 700; }
 
 /* table (Ports) */
-.pk-table-head { background-color: $table_head; padding: 9px 16px; border-bottom: 1px solid $divider; }
-.pk-th { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: $muted; }
+.pk-th { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: $muted; background-color: $table_head; padding: 9px 8px; border-bottom: 1px solid $divider; }
+.pk-th.first { padding-left: 16px; }
 .pk-td { font-size: 13px; color: $ink; }
 .pk-td.mono { font-family: monospace; font-size: 12px; font-weight: 500; }
-.pk-system .pk-td, .pk-system .pk-port { color: $muted; }
+.pk-td.dim, .pk-port.dim { color: $muted; }
 
 /* activity badges */
 .pk-badge { min-width: 74px; min-height: 22px; border-radius: 6px; background-color: $raised; color: $local_fg; font-family: monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
