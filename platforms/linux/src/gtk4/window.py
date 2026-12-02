@@ -44,7 +44,7 @@ def dot(state):
 
 
 def chip(text, kind="local", large=False):
-    widget = label(text, "pk-chip", kind, xalign=0.5, valign=Gtk.Align.CENTER)
+    widget = label(text, "pk-chip", kind, xalign=0.5, valign=Gtk.Align.CENTER, ellipsize=3)
     if large:
         widget.add_css_class("lg")
     return widget
@@ -58,7 +58,7 @@ def hbox(spacing=12, *children, **kw):
 
 
 def card():
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, overflow=Gtk.Overflow.HIDDEN, hexpand=True)
     box.add_css_class("pk-card")
     return box
 
@@ -293,7 +293,7 @@ class Window(Adw.ApplicationWindow):
                 sub = model.service_sub(s)
                 if sub:
                     text.append(label(sub, "pk-row-sub", ellipsize=3))
-                chips = hbox(4, hexpand=True, valign=Gtk.Align.CENTER)
+                chips = hbox(4, valign=Gtk.Align.CENTER)
                 for port in s.get("ports", []):
                     for kind, text_ in chips_by_port.get(port, []):
                         chips.append(chip(text_, kind))
@@ -356,8 +356,8 @@ class Window(Adw.ApplicationWindow):
                      chip(parts["via"], parts["kind"], large=True)]
             if parts["to"]:
                 trail += [label("→", "pk-muted"), chip(parts["to"], parts["kind"], large=True)]
-            row = row_box(i == 0, dot(parts["dot"]), hbox(8, *trail), spacer(),
-                          label(parts["state"], "pk-state", parts["dot"], ellipsize=3, max_width_chars=36))
+            row = row_box(i == 0, dot(parts["dot"]), hbox(8, *trail, hexpand=True),
+                          label(parts["state"], "pk-state", parts["dot"], ellipsize=3, max_width_chars=30))
             if r.get("state") in model.ACTIVE:
                 if r.get("address"):
                     copy = Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Copy address")

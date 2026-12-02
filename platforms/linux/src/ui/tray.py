@@ -22,6 +22,7 @@ except (ValueError, ImportError):
 from .dialogs import PortDetailsDialog
 from .window import MenuBarWindow
 from ..scanner import PortScanner
+from ..tray_model import menu_sections
 from ..services.cloudflare import cloudflare_service
 from ..services.k8s import k8s_service
 from ..services.clipboard import copy_to_clipboard, notify
@@ -104,29 +105,50 @@ class PortKillerTrayApp:
             ):
                 cf_tunnels.append(ext)
 
-        return ports, k8s_forwards, cf_tunnels
+        # pkd's services by project for the menu's grouped list; without
+        # pkd the menu keeps the scanner's flat list below
+        try:
+            inventory = pkd.call("services.list")
+        except pkd.PkdError:
+            inventory = None
+
+        return ports, k8s_forwards, cf_tunnels, inventory
 
     def refresh_and_build(self):
         # Scan off the main thread, then rebuild the menu back on it.
         def worker():
             try:
-                ports, k8s_forwards, cf_tunnels = self._collect_state()
+                ports, k8s_forwards, cf_tunnels, inventory = self._collect_state()
             except Exception as e:
                 print(f"Error refreshing port data: {e}")
                 return
 
             def apply():
-                self.build_menu_with_data(ports, k8s_forwards, cf_tunnels)
+                self.build_menu_with_data(ports, k8s_forwards, cf_tunnels, inventory)
                 return False
 
             GLib.idle_add(apply)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def build_menu_with_data(self, ports, k8s_forwards, cf_tunnels):
+    def build_menu_with_data(self, ports, k8s_forwards, cf_tunnels, inventory=None):
         # Clear previous items
         for child in self.menu.get_children():
             self.menu.remove(child)
+
+        # 0. pkd's services by project: a section header per project, then
+        # "name  :port" rows (a menu can't show the popover's cards)
+        sections, hidden = menu_sections(inventory)
+        for section in sections:
+            self.menu.append(self._section_header(section["title"]))
+            for row in section["rows"]:
+                self.menu.append(self._service_item(row))
+        if hidden:
+            more = Gtk.MenuItem(label=f"{hidden} more in PortKiller…")
+            more.connect("activate", lambda w: self.open_main_window())
+            self.menu.append(more)
+        if sections:
+            self.menu.append(Gtk.SeparatorMenuItem())
 
         # 1. Cloudflare Tunnels Submenu
         cf_label = f"☁️ Cloudflare Tunnels ({len(cf_tunnels)})"
@@ -216,9 +238,13 @@ class PortKillerTrayApp:
         self.menu.append(Gtk.SeparatorMenuItem())
 
         # Item 4: Open the searchable port browser window
-        window_item = Gtk.MenuItem(label="Open PortKiller Window")
+        window_item = Gtk.MenuItem(label="Open PortKiller")
         window_item.connect("activate", lambda w: self.open_main_window())
         self.menu.append(window_item)
+
+        expose_item = Gtk.MenuItem(label="Expose…")
+        expose_item.connect("activate", lambda w: self.open_main_window(expose=True))
+        self.menu.append(expose_item)
 
         # Item 5: Refresh Data
         refresh_item = Gtk.MenuItem(label="Refresh Now")
@@ -232,7 +258,50 @@ class PortKillerTrayApp:
 
         self.menu.show_all()
 
-    def open_main_window(self):
+    @staticmethod
+    def _section_header(title):
+        item = Gtk.MenuItem()
+        text = Gtk.Label(xalign=0, use_markup=True)
+        text.set_markup(f"<b>{GLib.markup_escape_text(title)}</b>")
+        item.add(text)
+        item.set_sensitive(False)
+        return item
+
+    def _service_item(self, row):
+        item = Gtk.MenuItem()
+        box = Gtk.Box(spacing=10)
+        dot = Gtk.Label(use_markup=True)
+        dot.set_markup('<span foreground="#33D17A">●</span>')
+        name = Gtk.Label(label=row["name"], xalign=0, hexpand=True)
+        port = Gtk.Label(use_markup=True)
+        port.set_markup(f"<tt><b>{GLib.markup_escape_text(row['port'])}</b></tt>")
+        for w in (dot, name, port):
+            box.add(w)
+        item.add(box)
+        submenu = Gtk.Menu()
+        stop = Gtk.MenuItem(label="Stop")
+        stop.connect("activate", lambda w, r=row: self.stop_service(r["id"], r["name"]))
+        submenu.append(stop)
+        item.set_submenu(submenu)
+        return item
+
+    def stop_service(self, service_id, name):
+        def run():
+            try:
+                outcome = pkd.call("kill", {"target": {"type": "service", "value": service_id},
+                                            "mode": "graceful", "tree": True, "client": "tray"}, timeout=15)
+                message = f"Could not stop {name}" if outcome is None or outcome.get("failed") else f"Stopped {name}"
+            except pkd.PkdError as e:
+                message = f"Could not stop {name}: {e}"
+
+            def done():
+                notify("PortKiller", message)
+                self.refresh_and_build()
+                return False
+            GLib.idle_add(done)
+        threading.Thread(target=run, daemon=True).start()
+
+    def open_main_window(self, expose=False):
         # The GTK4 window (Services, Ports, Routes, Activity from pkd) runs
         # as its own process; a second launch just raises it. Without GTK4,
         # libadwaita or pkd, the GTK3 browser below is the fallback.
@@ -242,7 +311,8 @@ class PortKillerTrayApp:
             daemon_up = False
         if daemon_up and gtk4_window_available():
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            subprocess.Popen([sys.executable, "-m", "src.gtk4"], cwd=root, start_new_session=True)
+            subprocess.Popen([sys.executable, "-m", "src.gtk4"] + (["--expose"] if expose else []),
+                             cwd=root, start_new_session=True)
             return
         # Created lazily and reused so window state (search, expanded rows)
         # survives between openings.
@@ -299,7 +369,7 @@ class PortKillerTrayApp:
         # Scan off the main thread so the tray stays responsive.
         def worker():
             try:
-                ports, k8s_forwards, cf_tunnels = self._collect_state()
+                ports, k8s_forwards, cf_tunnels, inventory = self._collect_state()
             except Exception as e:
                 print(f"Error during auto-refresh: {e}")
                 return
@@ -309,7 +379,9 @@ class PortKillerTrayApp:
                 'ports': [(p['port'], p['pid'], p['process_name']) for p in ports],
                 'k8s': [(k.pid, k.local_port, k.remote_port, k.resource) for k in k8s_forwards],
                 'cf': [(t.port if hasattr(t, 'port') else t.get('port', 0),
-                        t.url if hasattr(t, 'url') else t.get('url', '')) for t in cf_tunnels]
+                        t.url if hasattr(t, 'url') else t.get('url', '')) for t in cf_tunnels],
+                'services': [(s['id'], s['name'], tuple(s.get('ports', [])), s.get('project_id'))
+                             for s in (inventory or {}).get('services', [])],
             }
 
             def apply():
@@ -317,7 +389,7 @@ class PortKillerTrayApp:
                 # closing while the user is reading it)
                 if self.last_state != current_state:
                     self.last_state = current_state
-                    self.build_menu_with_data(ports, k8s_forwards, cf_tunnels)
+                    self.build_menu_with_data(ports, k8s_forwards, cf_tunnels, inventory)
                 return False
 
             GLib.idle_add(apply)
