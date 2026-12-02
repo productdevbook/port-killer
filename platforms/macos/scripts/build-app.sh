@@ -19,6 +19,22 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 echo "📦 Fetching dependencies..."
 swift package resolve
 
+# Older SwiftPM resource accessors look for bundles next to the executable
+# and in the build directory, never in Contents/Resources, so the app
+# crashed on KeyboardShortcuts' strings (#37, swiftlang/swift-package-manager#4482).
+# Newer toolchains check Bundle.main.resourceURL first: build unpatched,
+# and patch and rebuild only when this toolchain still needs it.
+KS_CHECKOUT=".build/checkouts/KeyboardShortcuts"
+if [ -d "$KS_CHECKOUT/.git" ]; then
+    git -C "$KS_CHECKOUT" checkout -q -- . 2>/dev/null || true
+fi
+echo "🔨 Building release binary..."
+swift build -c release --arch arm64 --arch x86_64
+KS_ACCESSOR=$(find .build -path "*KeyboardShortcuts.build*" -ipath "*release*" -name resource_bundle_accessor.swift | head -1)
+if [ -n "$KS_ACCESSOR" ] && grep -q "Bundle.main.resourceURL" "$KS_ACCESSOR"; then
+echo "  ✅ Bundle.module finds Contents/Resources with this toolchain; no patch needed"
+else
+# --- Patch for older toolchains (unindented: heredocs below) ---
 # Patch the CHECKOUT source files directly (not DerivedSources which gets regenerated)
 # This patches the actual library code before the final build
 echo "🔧 Patching library source files for macOS app bundle compatibility..."
@@ -127,6 +143,7 @@ rm -rf .build/*/release/*.bundle
 
 echo "🔨 Building release binary with patched sources..."
 swift build -c release --arch arm64 --arch x86_64
+fi
 BIN_DIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
 echo "  → Products in $BIN_DIR"
 
@@ -231,12 +248,13 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_N
 echo "📂 Contents of $RESOURCES_DIR:"
 ls -la "$RESOURCES_DIR/"
 
-# Verify patched accessor is in binary (checks for resourceURL which is only in patched version)
-echo "🔍 Verifying patched accessor..."
+# Verify the binary looks for bundles in Contents/Resources (the old SPM
+# accessor never mentions resourceURL; a fixed or patched one does)
+echo "🔍 Verifying the resource bundle accessor..."
 if strings "$MACOS_DIR/$APP_NAME" | grep -q "resourceURL"; then
-    echo "  ✅ Patched accessor verified in binary"
+    echo "  ✅ Accessor looks in Contents/Resources"
 else
-    echo "  ❌ ERROR: Accessor not patched correctly! Binary still uses original SPM accessor."
+    echo "  ❌ ERROR: Binary still uses the old SPM accessor."
     echo "  The app will crash when trying to load resource bundles."
     exit 1
 fi

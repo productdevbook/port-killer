@@ -68,6 +68,8 @@ ports.
   on the machine when they opened, quit or cleaned up, including ones started
   by hand, by other tools or by `pkd` (#131). They now stop only the
   processes they started.
+- macOS: the build no longer patches KeyboardShortcuts' sources when the
+  toolchain's resource lookup already works from an app bundle (#37).
 - macOS: the window grew each time the inspector opened and never shrank
   back (#128).
 - `pkd` kept a record of every process that had ever held a port, so its
