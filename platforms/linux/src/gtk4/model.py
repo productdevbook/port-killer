@@ -74,6 +74,29 @@ def service_subtitle(service, now=None):
     return " · ".join(parts)
 
 
+def service_ports(service):
+    """':3000 :3001' (monospace, bold in the row)"""
+    return " ".join(f":{p}" for p in service.get("ports", []))
+
+
+def service_sub(service):
+    """Under the name: runtime, memory, pid (the port and uptime have their own columns)"""
+    runtime = service.get("runtime")
+    parts = [runtime if runtime and runtime != "unknown" else ""]
+    if service.get("rss_bytes"):
+        parts.append(human_bytes(service["rss_bytes"]))
+    if service.get("pid"):
+        parts.append(f"pid {service['pid']}")
+    return " · ".join(p for p in parts if p)
+
+
+def project_meta(project, count):
+    """Monospace line in a project card header: branch · folder · n services"""
+    parts = [project_subtitle(project)] if project_subtitle(project) else []
+    parts.append(f"{count} service{'' if count == 1 else 's'}")
+    return " · ".join(parts)
+
+
 def project_subtitle(project):
     parts = []
     if project.get("branch"):
@@ -99,6 +122,11 @@ def port_rows(rows, query=""):
         out.append({
             "port": r["port"],
             "pid": r.get("pid"),
+            "process": name,
+            "user": process.get("user") or "",
+            "address": r.get("address") or "",
+            # No known owner, or root's: shown dimmed
+            "system": not r.get("pid") or process.get("user") == "root",
             "title": f":{r['port']}  {name}",
             "subtitle": " · ".join(x for x in (
                 r.get("project"),
@@ -151,7 +179,74 @@ def event_row(event):
     actor = event.get("actor") or {}
     who = {"user": "via {}", "automation": "rule {}"}.get(actor.get("type"), "")
     who = who.format(actor.get("name", "")) if who else ""
+    word, css = event_badge(event.get("kind"))
     return {
+        "time": at,
+        "badge": word,
+        "badge_class": css,
+        "who": who,
+        "text": event.get("text", ""),
         "title": event.get("text", ""),
         "subtitle": " · ".join(x for x in (at, event.get("kind"), who) if x),
+    }
+
+
+def event_badge(kind):
+    """(word, css class) of an activity kind badge"""
+    return BADGES.get(kind, ((kind or "event").upper()[:6], ""))
+
+
+BADGES = {
+    "opened": ("OPEN", "open"), "closed": ("CLOSE", ""), "killed": ("KILL", "crash"),
+    "clash": ("CLASH", "clash"), "rule": ("RULE", "rule"), "route": ("ROUTE", "route"),
+}
+
+
+# ---- routes as chips -------------------------------------------------------
+
+# Where a route can be reached from decides its chip color
+ROUTE_KIND = {
+    "cloudflare_quick": "public", "cloudflare_named": "public",
+    "tailscale_funnel": "public", "ngrok": "public",
+    "tailscale_serve": "tailnet", "kubectl": "cluster",
+}
+
+
+def route_kind(route):
+    """'public', 'tailnet', 'cluster' or 'local' (a custom provider is public: it exposes a port)"""
+    via = route.get("spec", {}).get("via", "")
+    return ROUTE_KIND.get(via, "public" if via == "custom" else "local")
+
+
+def address_label(address):
+    """'https://a.trycloudflare.com/' -> 'a.trycloudflare.com'"""
+    return (address or "").split("://", 1)[-1].rstrip("/")
+
+
+def routes_by_port(routes):
+    """{local port: [(kind, label)]} for routes that are up, for the chips on service rows"""
+    out = {}
+    for r in sorted_routes(routes):
+        if r.get("state") not in ACTIVE:
+            continue
+        port = r.get("spec", {}).get("local_port")
+        label = address_label(r.get("address")) or route_title(r).split("  ", 1)[-1]
+        out.setdefault(port, []).append((route_kind(r), label))
+    return out
+
+
+STATE_DOT = {"live": "up", "starting": "warn", "reconnecting": "warn", "failed": "down", "stopped": "stopped"}
+
+
+def route_parts(route):
+    """The from -> via -> to of a route row, and its status dot + word"""
+    spec = route.get("spec", {})
+    state = route.get("state", "")
+    return {
+        "from": f"localhost:{spec.get('local_port')}",
+        "via": route_title(route).split("  ", 1)[-1],
+        "to": address_label(route.get("address")),
+        "kind": route_kind(route),
+        "dot": STATE_DOT.get(state, "stopped"),
+        "state": route_subtitle(route) if state in ("failed", "stopped") else state,
     }

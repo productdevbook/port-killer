@@ -74,6 +74,47 @@ class Gtk4ModelTests(unittest.TestCase):
         self.assertEqual(row["title"], ":3000 node killed")
         self.assertTrue(row["subtitle"].endswith("killed · via tray"))
 
+    def test_service_columns(self):
+        bun = INVENTORY["services"][2]
+        self.assertEqual(model.service_ports(bun), ":3000")
+        self.assertEqual(model.service_sub({**bun, "runtime": "bun"}), "bun · 1.5 MB · pid 42")
+        self.assertEqual(model.service_sub({"runtime": "unknown"}), "")
+        self.assertEqual(model.project_meta(INVENTORY["projects"][1], 1), "/srv/api · 1 service")
+        self.assertEqual(model.project_meta({"name": "x"}, 3), "3 services")
+
+    def test_port_rows_flag_system_rows(self):
+        rows = model.port_rows([
+            {"port": 22, "protocol": "tcp", "pid": 1, "process": {"name": "sshd", "user": "root"}},
+            {"port": 3000, "protocol": "tcp", "pid": 7, "process": {"name": "node", "user": "me"}},
+            {"port": 8080, "protocol": "tcp"},
+        ])
+        self.assertEqual([(r["port"], r["system"]) for r in rows], [(22, True), (3000, False), (8080, True)])
+
+    def test_route_chips(self):
+        quick = {"id": "r-1", "state": "live", "address": "https://a.trycloudflare.com/",
+                 "spec": {"via": "cloudflare_quick", "local_port": 3000}}
+        tail = {"id": "r-2", "state": "starting", "spec": {"via": "tailscale_serve", "local_port": 3000}}
+        dead = {"id": "r-3", "state": "stopped", "spec": {"via": "ngrok", "local_port": 3000}}
+        k8s = {"id": "r-4", "state": "failed", "error": "no kubectl",
+               "spec": {"via": "kubectl", "local_port": 8080, "resource": "svc/api", "remote_port": 80}}
+        self.assertEqual([model.route_kind(r) for r in (quick, tail, k8s)], ["public", "tailnet", "cluster"])
+        self.assertEqual(model.route_kind({"spec": {"via": "custom"}}), "public")
+        self.assertEqual(model.route_kind({"spec": {}}), "local")
+        by_port = model.routes_by_port([quick, tail, dead, k8s])
+        self.assertEqual(by_port, {3000: [("tailnet", "Tailscale serve"), ("public", "a.trycloudflare.com")]})
+        parts = model.route_parts(quick)
+        self.assertEqual((parts["from"], parts["to"], parts["dot"], parts["state"]),
+                         ("localhost:3000", "a.trycloudflare.com", "up", "live"))
+        failed = model.route_parts(k8s)
+        self.assertEqual((failed["dot"], failed["state"]), ("down", "failed · no kubectl"))
+
+    def test_event_badges(self):
+        self.assertEqual(model.event_badge("opened"), ("OPEN", "open"))
+        self.assertEqual(model.event_badge("closed"), ("CLOSE", ""))
+        self.assertEqual(model.event_badge("weird"), ("WEIRD", ""))
+        row = model.event_row({"at": 0, "kind": "rule", "text": "x", "actor": {"type": "automation", "name": "r1"}})
+        self.assertEqual((row["badge"], row["badge_class"], row["who"]), ("RULE", "rule", "rule r1"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,81 @@
+/* v4 design: tokens come from theme.py, light and dark */
+
+window.pk-window { background-color: $ground; color: $ink; }
+.pk-window headerbar { background: transparent; box-shadow: none; border: none; color: $ink; }
+.pk-window toolbarview > .top-bar { background: transparent; }
+
+.pk-mono { font-family: monospace; }
+.pk-muted { color: $muted; }
+
+/* sidebar */
+.pk-sidebar { background-color: $sidebar; }
+.pk-sidebar headerbar { background-color: $sidebar; }
+.pk-nav { background: transparent; padding: 8px 10px; }
+.pk-nav row { min-height: 34px; padding: 0 8px; margin-bottom: 2px; border-radius: 7px; background: transparent; color: $ink; font-size: 13px; }
+.pk-nav row:hover { background-color: $sidebar_sel; }
+.pk-nav row:selected { background-color: $sidebar_sel; color: $ink; font-weight: 600; }
+.pk-nav .pk-count { font-family: monospace; font-size: 11px; font-weight: 500; color: $muted; }
+.pk-brand { font-size: 13px; font-weight: 700; color: $ink; }
+
+/* page header */
+.pk-title { font-size: 22px; font-weight: 700; color: $ink; }
+entry.pk-search, searchentry.pk-search { min-height: 34px; border-radius: 9px; background-color: $surface; background-image: none; border: 1px solid $border; box-shadow: none; color: $ink; }
+.pk-search text { color: $ink; }
+
+/* cards */
+.pk-card { background-color: $surface; border: 1px solid $border; border-radius: 12px; }
+.pk-card-head { padding: 12px 16px; border-bottom: 1px solid $divider; }
+.pk-card-title { font-size: 15px; font-weight: 700; color: $ink; }
+.pk-card-meta { font-family: monospace; font-size: 12px; font-weight: 500; color: $muted; }
+.pk-row { padding: 10px 16px; border-top: 1px solid $divider; }
+.pk-row.first { border-top: none; }
+.pk-row-title { font-size: 14px; font-weight: 600; color: $ink; }
+.pk-row-sub { font-size: 12px; color: $muted; }
+.pk-port { font-family: monospace; font-size: 14px; font-weight: 700; color: $ink; }
+.pk-uptime { font-family: monospace; font-size: 12px; font-weight: 500; color: $muted; }
+.pk-section { font-size: 11px; font-weight: 600; color: $muted; letter-spacing: 0.06em; }
+
+/* status dot: always paired with a word or the row's text */
+.pk-dot { min-width: 8px; min-height: 8px; border-radius: 50%; background-color: $stopped; }
+.pk-dot.up { background-color: $up; }
+.pk-dot.warn { background-color: $warn; }
+.pk-dot.down { background-color: $down; }
+.pk-dot.stopped { background-color: $stopped; }
+.pk-state { font-size: 12px; color: $ink; }
+.pk-state.down { color: $down; }
+.pk-state.stopped { color: $muted; }
+
+/* chips */
+.pk-chip { min-height: 22px; padding: 0 7px; border-radius: 6px; background-color: $raised; color: $local_fg; font-family: monospace; font-size: 11px; font-weight: 500; }
+.pk-chip.public { background-color: $public_bg; color: $public_fg; }
+.pk-chip.tailnet { background-color: $tailnet_bg; color: $tailnet_fg; }
+.pk-chip.cluster { background-color: $cluster_bg; color: $cluster_fg; }
+.pk-chip.lg { min-height: 26px; padding: 0 8px; font-size: 13px; }
+
+/* buttons */
+button.pk-btn { min-height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12px; font-weight: 600; box-shadow: none; background-image: none; }
+button.pk-secondary { background-color: $surface; border: 1px solid $border; color: $ink; }
+button.pk-secondary:hover { background-color: $raised; }
+button.pk-destructive { background-color: $destructive_bg; border: none; color: $destructive_fg; font-weight: 700; }
+button.pk-destructive:hover { background-color: $destructive_bg; color: $destructive_fg; }
+button.pk-strong { min-height: 34px; padding: 0 14px; border-radius: 9px; border: none; background-color: $ink; color: $on_strong; font-size: 13px; font-weight: 600; box-shadow: none; background-image: none; }
+button.pk-strong:hover { background-color: $ink; }
+button.pk-icon { min-width: 28px; padding: 0; background-color: transparent; border: none; color: $muted; }
+button.pk-icon:hover { background-color: $raised; color: $ink; }
+button.suggested-action { background-color: $brand; background-image: none; color: $on_brand; font-weight: 700; }
+
+/* table (Ports) */
+.pk-table-head { background-color: $table_head; padding: 9px 16px; border-bottom: 1px solid $divider; }
+.pk-th { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: $muted; }
+.pk-td { font-size: 13px; color: $ink; }
+.pk-td.mono { font-family: monospace; font-size: 12px; font-weight: 500; }
+.pk-system .pk-td, .pk-system .pk-port { color: $muted; }
+
+/* activity badges */
+.pk-badge { min-width: 74px; min-height: 22px; border-radius: 6px; background-color: $raised; color: $local_fg; font-family: monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+.pk-badge.open { background-color: $open_bg; color: $open_fg; }
+.pk-badge.crash { background-color: $public_bg; color: $public_fg; }
+.pk-badge.rule { background-color: $cluster_bg; color: $cluster_fg; }
+.pk-badge.route { background-color: $tailnet_bg; color: $tailnet_fg; }
+.pk-badge.clash { background-color: $clash_bg; color: $clash_fg; }
+.pk-time { font-family: monospace; font-size: 12px; font-weight: 500; color: $muted; }
