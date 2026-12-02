@@ -547,6 +547,18 @@ async fn supervise(
     mut stop_rx: oneshot::Receiver<String>,
 ) {
     let inbound = matches!(spec.kind, RouteKind::Kubectl { .. });
+    if let RouteKind::CloudflareNamed { tunnel, hostname } = &spec.kind {
+        let said = route_dns(tunnel, hostname).await;
+        if let Some(d) = weak.upgrade() {
+            let mut e = Event::new(
+                EventKind::Route,
+                format!(":{} cloudflare named: {hostname}: {said}", spec.local_port),
+                Actor::System,
+            );
+            e.port = Some(spec.local_port);
+            d.record(e);
+        }
+    }
     let mut attempt = 0u32;
     loop {
         let Some(daemon) = weak.upgrade() else { return };
@@ -837,6 +849,49 @@ fn bundled(tool: &str) -> Option<std::path::PathBuf> {
 }
 
 /// `tailscale`, wherever it is
+/// Point `hostname` at the tunnel (`cloudflared tunnel route dns`), so a
+/// named route needs no DNS setup by hand. cloudflared never replaces an
+/// existing record without `--overwrite-dns`, which this doesn't pass: a
+/// hostname that already has one (pointing here or not) keeps it, and the
+/// tunnel runs either way. Returns what cloudflared said, for the log.
+async fn route_dns(tunnel: &str, hostname: &str) -> String {
+    let run = Command::new("cloudflared")
+        .args(["tunnel", "route", "dns", tunnel, hostname])
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    match tokio::time::timeout(Duration::from_secs(30), run).await {
+        Err(_) => "DNS route timed out".into(),
+        Ok(Err(e)) => format!("DNS route not set: {e}"),
+        Ok(Ok(out)) => {
+            let text = String::from_utf8_lossy(&out.stderr).to_string()
+                + &String::from_utf8_lossy(&out.stdout);
+            let last = text.lines().map(str::trim).rfind(|l| !l.is_empty());
+            let last = without_log_prefix(last.unwrap_or_default());
+            if out.status.success() {
+                format!("DNS {last}")
+            } else {
+                format!("DNS left as is ({last})")
+            }
+        }
+    }
+}
+
+/// `2026-12-02T15:51:41Z INF Added CNAME …` → `Added CNAME …`
+fn without_log_prefix(line: &str) -> &str {
+    let mut parts = line.splitn(3, ' ');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(time), Some(level), Some(rest))
+            if time.ends_with('Z')
+                && level.len() == 3
+                && level.chars().all(|c| c.is_ascii_uppercase()) =>
+        {
+            rest
+        }
+        _ => line,
+    }
+}
+
 fn tailscale() -> Command {
     Command::new(which("tailscale").unwrap_or_else(|| "tailscale".into()))
 }
@@ -844,6 +899,20 @@ fn tailscale() -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strips_cloudflared_log_prefix() {
+        assert_eq!(
+            without_log_prefix(
+                "2026-12-02T15:51:41Z INF Added CNAME a.example.com which will route to this tunnel"
+            ),
+            "Added CNAME a.example.com which will route to this tunnel"
+        );
+        assert_eq!(
+            without_log_prefix("failed to add route"),
+            "failed to add route"
+        );
+    }
 
     fn spec(kind: RouteKind) -> RouteSpec {
         RouteSpec {

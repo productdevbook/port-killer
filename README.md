@@ -70,6 +70,7 @@ and a container owns its ports instead of `com.docker.backend`.
 | `pk history 3000 --since 6h` | CPU, memory and connections of a port over time |
 | `pk compare 3000 3001 --for 2m` | Two running ports side by side while you load them; `--card card.svg` draws a share card |
 | `pk expose 3000 [--for 30m]` | Public URL through a Cloudflare quick tunnel (`--via named\|tailscale\|funnel\|ngrok`, or `--provider NAME` from config) |
+| `pk expose 3000 --via named --tunnel NAME --hostname app.example.com` | Your own domain through a named tunnel; the hostname's DNS record is created if it has none (an existing one is never changed) |
 | `pk forward svc/api 8080:80` | Kubernetes service on localhost, reconnecting |
 | `pk routes`, `pk unexpose <id>` | Tunnels and forwards; they survive a daemon restart |
 | `pk machines`, `pk --host box …` | Other computers over SSH, macOS, Linux or Windows |
