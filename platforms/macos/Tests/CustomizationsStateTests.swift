@@ -10,9 +10,12 @@ import Defaults
 @MainActor
 struct CustomizationsStateTests {
 
-    /// Isolated storage keys backed by a throwaway UserDefaults suite
-    private struct TestKeys {
-        let suiteName = "PortKillerTests-\(UUID().uuidString)"
+    /// Isolated storage keys: one shared test suite (so runs don't leave a
+    /// preferences file each), a unique prefix per instance, removed again
+    /// when the keys go away
+    private final class TestKeys {
+        let suite = UserDefaults(suiteName: "PortKillerTests")!
+        let prefix = "\(UUID().uuidString)."
         let key: Defaults.Key<[String: PortCustomization]>
         let labelsKey: Defaults.Key<[String: String]>
         let notesKey: Defaults.Key<[String: String]>
@@ -20,12 +23,17 @@ struct CustomizationsStateTests {
         let typeOverridesKey: Defaults.Key<[String: String]>
 
         init() {
-            let suite = UserDefaults(suiteName: suiteName)!
-            key = Defaults.Key("portCustomizations", default: [:], suite: suite)
-            labelsKey = Defaults.Key("portLabels", default: [:], suite: suite)
-            notesKey = Defaults.Key("portNotes", default: [:], suite: suite)
-            migratedKey = Defaults.Key("hasMigratedCustomizations", default: false, suite: suite)
-            typeOverridesKey = Defaults.Key("processTypeOverrides", default: [:], suite: suite)
+            key = Defaults.Key(prefix + "portCustomizations", default: [:], suite: suite)
+            labelsKey = Defaults.Key(prefix + "portLabels", default: [:], suite: suite)
+            notesKey = Defaults.Key(prefix + "portNotes", default: [:], suite: suite)
+            migratedKey = Defaults.Key(prefix + "hasMigratedCustomizations", default: false, suite: suite)
+            typeOverridesKey = Defaults.Key(prefix + "processTypeOverrides", default: [:], suite: suite)
+        }
+
+        deinit {
+            for name in suite.dictionaryRepresentation().keys where name.hasPrefix(prefix) {
+                suite.removeObject(forKey: name)
+            }
         }
 
         @MainActor
