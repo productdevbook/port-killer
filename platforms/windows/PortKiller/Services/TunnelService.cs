@@ -120,6 +120,7 @@ public class TunnelService
             process.BeginErrorReadLine();
 
             _processes[tunnel.Id] = process;
+            OwnedProcesses.Shared.Record(process);
             tunnel.ProcessId = process.Id;
 
             // Wait a moment to check if process started successfully
@@ -171,6 +172,7 @@ public class TunnelService
         }
         finally
         {
+            OwnedProcesses.Shared.Forget(process.Id);
             process.Dispose();
             _processes.Remove(tunnelId);
             _urlHandlers.Remove(tunnelId);
@@ -248,63 +250,16 @@ public class TunnelService
     }
 
     /// <summary>
-    /// Cleans up any orphaned cloudflared processes from previous sessions
+    /// Stops the cloudflared processes a previous session of this app started
+    /// and left behind. Only those: tunnels started by hand, by other tools
+    /// or by pkd (which outlive the app on purpose) are not ours.
     /// </summary>
     public async Task CleanupOrphanedTunnelsAsync()
     {
         await Task.Run(() =>
         {
-            try
-            {
-                var processes = Process.GetProcessesByName("cloudflared");
-                foreach (var process in processes)
-                {
-                    try
-                    {
-                        // Check if it's a tunnel process
-                        var commandLine = GetProcessCommandLine(process.Id);
-                        if (commandLine != null && commandLine.Contains("tunnel") && commandLine.Contains("--url"))
-                        {
-                            process.Kill();
-                            Debug.WriteLine($"Killed orphaned cloudflared process (PID: {process.Id})");
-                        }
-                    }
-                    catch
-                    {
-                        // Process may have already exited
-                    }
-                    finally
-                    {
-                        process.Dispose();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error cleaning up orphaned tunnels: {ex.Message}");
-            }
+            foreach (var pid in OwnedProcesses.Shared.KillLeftovers())
+                Debug.WriteLine($"Killed orphaned cloudflared process (PID: {pid})");
         });
-    }
-
-    /// <summary>
-    /// Gets the command line of a process (for cleanup verification)
-    /// </summary>
-    private string? GetProcessCommandLine(int processId)
-    {
-        try
-        {
-            using var searcher = new System.Management.ManagementObjectSearcher(
-                $"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {processId}");
-            
-            foreach (System.Management.ManagementObject obj in searcher.Get())
-            {
-                return obj["CommandLine"]?.ToString();
-            }
-        }
-        catch
-        {
-            // Ignore
-        }
-        return null;
     }
 }

@@ -67,15 +67,11 @@ final class TunnelManager {
         state.setInstalled(cloudflaredService.isInstalled)
     }
 
-    /// Kill any stray cloudflared tunnel processes from previous sessions
+    /// Kill the cloudflared processes a previous session of this app started
+    /// and left behind (a crash). Only those: tunnels started by hand, by
+    /// other tools or by pkd (which outlive the app on purpose) are not ours
     private func cleanupOrphanedTunnels() async {
-        // Only the app's own command line (`cloudflared tunnel --url …`):
-        // pkd's tunnels (`tunnel --no-autoupdate --url …`) outlive the app
-        // on purpose and must survive its restart
-        await ProcessExecutor.runDiscardingOutput(
-            "/usr/bin/pkill",
-            arguments: ["-9", "-f", "cloudflared tunnel --url "]
-        )
+        cloudflaredService.owned.killLeftovers(.tunnel)
     }
 
     // MARK: - Tunnel Operations

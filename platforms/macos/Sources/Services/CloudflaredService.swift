@@ -15,8 +15,12 @@ actor CloudflaredService {
     /// Fixed executable path, bypassing detection. Used by tests to stand in a fake binary.
     private nonisolated let executablePathOverride: String?
 
-    init(executablePathOverride: String? = nil) {
+    /// Where started tunnels are recorded for the next launch's cleanup
+    nonisolated let owned: OwnedProcesses
+
+    init(executablePathOverride: String? = nil, owned: OwnedProcesses = .shared) {
         self.executablePathOverride = executablePathOverride
+        self.owned = owned
     }
 
     // MARK: - Dependency Check
@@ -109,6 +113,7 @@ actor CloudflaredService {
         process.standardError = pipe
 
         try process.run()
+        owned.record(process, as: .tunnel)
         processes[id] = process
 
         startReadingOutput(pipe: pipe, id: id)
@@ -143,6 +148,7 @@ actor CloudflaredService {
             }
         }
 
+        owned.forget(pid: process.processIdentifier)
         processes.removeValue(forKey: id)
         removeHandlers(for: id)
     }

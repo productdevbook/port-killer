@@ -14,7 +14,7 @@ struct CloudflaredServiceLifecycleTests {
 
     @Test("stopTunnel releases an already-exited process and its handlers")
     func stopTunnelReleasesExitedProcess() async throws {
-        let service = CloudflaredService(executablePathOverride: "/usr/bin/false")
+        let service = CloudflaredService(executablePathOverride: "/usr/bin/false", owned: .temporary())
         let id = UUID()
         await service.setLogHandler(for: id) { _ in }
 
@@ -30,7 +30,7 @@ struct CloudflaredServiceLifecycleTests {
 
     @Test("stopTunnel clears handlers even when no process was launched")
     func stopTunnelClearsHandlersWithoutProcess() async {
-        let service = CloudflaredService(executablePathOverride: "/usr/bin/false")
+        let service = CloudflaredService(executablePathOverride: "/usr/bin/false", owned: .temporary())
         let id = UUID()
         await service.setURLHandler(for: id) { _ in }
         await service.setErrorHandler(for: id) { _ in }
@@ -43,7 +43,7 @@ struct CloudflaredServiceLifecycleTests {
 
     @Test("A named tunnel whose process exits does not stay tracked")
     func exitedNamedTunnelIsReleased() async throws {
-        let service = CloudflaredService(executablePathOverride: "/usr/bin/false")
+        let service = CloudflaredService(executablePathOverride: "/usr/bin/false", owned: .temporary())
         let manager = NamedTunnelManager(cloudflaredService: service)
         let tunnel = NamedCloudflareTunnel(tunnelID: UUID().uuidString, name: "test")
 

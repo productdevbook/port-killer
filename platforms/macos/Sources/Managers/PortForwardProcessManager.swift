@@ -12,6 +12,14 @@ actor PortForwardProcessManager {
     var logHandlers: [UUID: LogHandler] = [:]
     var portConflictHandlers: [UUID: PortConflictHandler] = [:]
 
+    /// Where started kubectl and socat processes are recorded, so cleanup
+    /// stops only those (#131)
+    nonisolated let owned: OwnedProcesses
+
+    init(owned: OwnedProcesses = .shared) {
+        self.owned = owned
+    }
+
     // MARK: - Handler Management
 
     func setLogHandler(for id: UUID, handler: @escaping LogHandler) {
@@ -94,6 +102,7 @@ actor PortForwardProcessManager {
         guard let procs = processes[id] else { return }
 
         for (_, process) in procs {
+            owned.forget(pid: process.processIdentifier)
             if process.isRunning {
                 process.terminate()
             }
@@ -118,18 +127,10 @@ actor PortForwardProcessManager {
         PortHealthChecker.isPortOpen(port: port)
     }
 
+    /// Force-stops every kubectl and socat this app started, in this session
+    /// or one that crashed. Port-forwards started by anyone else are left alone
     func killAllPortForwarderProcesses() async {
-        let pkillKubectl = Process()
-        pkillKubectl.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        pkillKubectl.arguments = ["-9", "-f", "kubectl.*port-forward"]
-        try? pkillKubectl.run()
-        pkillKubectl.waitUntilExit()
-
-        let pkillSocat = Process()
-        pkillSocat.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        pkillSocat.arguments = ["-9", "-f", "socat.*TCP-LISTEN"]
-        try? pkillSocat.run()
-        pkillSocat.waitUntilExit()
+        owned.killLeftovers(.portForward)
 
         try? await Task.sleep(for: .milliseconds(500))
 

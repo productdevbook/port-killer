@@ -33,6 +33,7 @@ extension PortForwardProcessManager {
         }
 
         try process.run()
+        owned.record(process, as: .portForward)
 
         if processes[id] == nil {
             processes[id] = [:]
@@ -71,6 +72,7 @@ extension PortForwardProcessManager {
         }
 
         try process.run()
+        owned.record(process, as: .portForward)
 
         if processes[id] == nil {
             processes[id] = [:]
@@ -134,6 +136,7 @@ extension PortForwardProcessManager {
         }
 
         try process.run()
+        owned.record(process, as: .portForward)
 
         if processes[id] == nil {
             processes[id] = [:]
