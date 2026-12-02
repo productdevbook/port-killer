@@ -33,37 +33,28 @@ struct ServicesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Spacing.md) {
-                Text("\(appState.services.services.count) services")
-                    .textStyle(.rowSubtitle)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                TextField("Filter", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 200)
-
+        VStack(alignment: .leading, spacing: Spacing.xl) {
+            PageHeader(title: "Services") {
+                PKSearchField(prompt: "Filter services, ports", text: $search, width: 280)
                 Button("Compare…") { comparing = true }
+                    .buttonStyle(.pk(.secondary, height: 32))
                     .help("Watch ports side by side under your own load")
-
                 Button {
                     Task { await appState.refreshServices() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .buttonStyle(.pk(.secondary, height: 32))
                 .help("Reload")
             }
-            .padding(Spacing.lg)
 
             if let failure {
                 AlertBanner(icon: "exclamationmark.triangle.fill", title: "Could not stop", message: failure, tint: Theme.Colors.statusError) {
                     Button("Dismiss") { self.failure = nil }
+                        .buttonStyle(.pk(.secondary))
                 }
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
-
-            Divider()
 
             if groups.isEmpty {
                 ContentUnavailableView {
@@ -75,50 +66,64 @@ struct ServicesView: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                List {
-                    ForEach(groups) { group in
-                        Section {
-                            ForEach(group.services) { service in
-                                DaemonServiceRow(service: service, stopping: stopping.contains(service.id)) {
-                                    stop(service.id, .service(service.id))
-                                }
-                            }
-                        } header: {
-                            header(group.project, count: group.services.count)
+                ScrollView {
+                    VStack(spacing: Spacing.xl) {
+                        ForEach(groups) { group in
+                            projectCard(group)
                         }
                     }
                 }
-                .listStyle(.inset)
             }
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .background(Theme.Colors.surfaceWindow)
         .sheet(isPresented: $comparing) { CompareSheet() }
         .task { await appState.refreshServices() }
     }
 
+    private func projectCard(_ group: PKDInventory.Group) -> some View {
+        PageCard {
+            VStack(spacing: 0) {
+                header(group.project, count: group.services.count)
+                ForEach(group.services) { service in
+                    Divider().overlay(Theme.Colors.divider)
+                    DaemonServiceRow(
+                        service: service,
+                        routes: appState.routes.filter { $0.isActive && service.ports.contains($0.spec.localPort) },
+                        stopping: stopping.contains(service.id)
+                    ) {
+                        stop(service.id, .service(service.id))
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func header(_ project: PKDProject?, count: Int) -> some View {
-        HStack(spacing: Spacing.sm) {
+        HStack(spacing: 10) {
             Text(project?.name ?? "Other")
-                .textStyle(.sectionTitle)
-            if let branch = project?.branch {
-                Badge(text: branch, color: Theme.Colors.link)
-            }
-            if let root = project?.root {
-                Text(root.abbreviatingHome)
-                    .textStyle(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
+                .font(.system(size: 15, weight: .bold))
+            let meta = [project?.root?.abbreviatingHome, project?.branch, "\(count) service\(count == 1 ? "" : "s")"]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+            Text(meta)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Spacer()
             if let project, count > 1 {
-                Button("Stop All") {
+                Button("Stop") {
                     stop(project.id, .project(project.id))
                 }
-                .controlSize(.small)
+                .buttonStyle(.pk(.destructive))
                 .disabled(stopping.contains(project.id))
             }
         }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.lg)
     }
 
     private func stop(_ key: String, _ params: PKDKillParams) {
@@ -141,50 +146,78 @@ struct DaemonServiceRow: View {
     }()
 
     let service: PKDService
+    var routes: [PKDRoute] = []
     let stopping: Bool
     let onStop: () -> Void
 
+    private var sub: String {
+        var parts: [String] = []
+        if service.source.kind == "docker" {
+            parts.append(["docker", service.source.image].compactMap { $0 }.joined(separator: " · "))
+        } else if service.runtime != "unknown" {
+            parts.append(service.runtime)
+        }
+        if service.rssBytes > 0 {
+            parts.append(ByteCountFormatter.string(fromByteCount: service.rssBytes, countStyle: .memory))
+        }
+        if let pid = service.pid { parts.append("pid \(pid)") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack(spacing: Spacing.lg) {
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(spacing: Spacing.sm) {
-                    Text(service.name)
-                        .textStyle(.rowTitle)
-                    if service.runtime != "unknown" {
-                        Badge(text: service.runtime, color: .secondary)
-                    }
-                    if service.source.kind == "docker" {
-                        Badge(text: "docker", color: Theme.Colors.link)
-                    }
-                }
-                HStack(spacing: Spacing.sm) {
-                    Text(service.ports.map { ":\($0)" }.joined(separator: " "))
-                        .textStyle(.metadata)
-                    if service.rssBytes > 0 {
-                        Text(ByteCountFormatter.string(fromByteCount: service.rssBytes, countStyle: .memory))
-                    }
-                    if let started = service.startedDate, let uptime = Self.uptime.string(from: started, to: .now) {
-                        Text("up \(uptime)")
-                    }
-                    if let pid = service.pid {
-                        Text(verbatim: "pid \(pid)")
-                    }
-                }
-                .textStyle(.rowSubtitle)
-                .foregroundStyle(.secondary)
-            }
+            StatusDot(color: Theme.Colors.statusSuccess)
+                .accessibilityLabel("Running")
 
-            Spacer()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(service.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                Text(sub)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.Colors.muted)
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
+
+            Text(service.ports.map { ":\($0)" }.joined(separator: " "))
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .frame(width: 70, alignment: .leading)
+
+            HStack(spacing: 4) {
+                ForEach(service.ports, id: \.self) { RouteChip(label: "localhost:\($0)") }
+                ForEach(routes) { route in
+                    RouteChip(label: routeLabel(route), kind: route.chipKind)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(uptimeText)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
+                .frame(width: 56, alignment: .trailing)
 
             if stopping {
-                ProgressView()
-                    .controlSize(.small)
+                ProgressView().controlSize(.small).frame(width: 48)
             } else {
                 Button("Stop", action: onStop)
-                    .controlSize(.small)
+                    .buttonStyle(.pk(.secondary))
             }
         }
-        .padding(.vertical, Spacing.xxs)
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, 10)
+    }
+
+    private var uptimeText: String {
+        guard let started = service.startedDate, let text = Self.uptime.string(from: started, to: .now) else { return "—" }
+        return text
+    }
+
+    private func routeLabel(_ route: PKDRoute) -> String {
+        if let address = route.address {
+            return address.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+        }
+        return route.provider
     }
 }
 

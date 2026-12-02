@@ -26,6 +26,12 @@ enum Radius {
     static let md: CGFloat = 8
     /// 12pt — large panels.
     static let lg: CGFloat = 12
+    /// 10pt — inner cards.
+    static let inner: CGFloat = 10
+    /// 12pt — page cards.
+    static let card: CGFloat = 12
+    /// 14pt — popovers.
+    static let popover: CGFloat = 14
 }
 
 /// Common fixed sizes.

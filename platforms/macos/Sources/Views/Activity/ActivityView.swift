@@ -45,32 +45,36 @@ struct ActivityView: View {
         }
     }
 
+    /// Events grouped by calendar day, newest first
+    private var days: [(day: Date, events: [PKDEvent])] {
+        let grouped = Dictionary(grouping: events) { Calendar.current.startOfDay(for: $0.date) }
+        return grouped.map { (day: $0.key, events: $0.value) }.sorted { $0.day > $1.day }
+    }
+
+    private func dayTitle(_ day: Date) -> String {
+        if Calendar.current.isDateInToday(day) { return "Today" }
+        if Calendar.current.isDateInYesterday(day) { return "Yesterday" }
+        return day.formatted(.dateTime.weekday(.wide).month().day())
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Spacing.md) {
-                Picker("Kind", selection: $kind) {
-                    ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-
-                Spacer()
-
-                TextField("Filter", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 200)
-
+        VStack(alignment: .leading, spacing: 14) {
+            PageHeader(title: "Activity") {
+                PKSearchField(prompt: "Filter: :3000, process", text: $search, width: 280)
                 Button {
                     Task { await appState.refreshActivity() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .buttonStyle(.pk(.secondary, height: 32))
                 .help("Reload")
             }
-            .padding(Spacing.lg)
 
-            Divider()
+            HStack(spacing: 6) {
+                ForEach(Kind.allCases) { option in
+                    FilterPill(label: option.rawValue, selected: kind == option) { kind = option }
+                }
+            }
 
             if events.isEmpty {
                 ContentUnavailableView {
@@ -82,13 +86,52 @@ struct ActivityView: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                List(events) { event in
-                    ActivityRow(event: event)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(days, id: \.day) { group in
+                            Text(dayTitle(group.day))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(Theme.Colors.muted)
+                                .padding(.horizontal, 4)
+                                .padding(.top, 8)
+                            PageCard {
+                                VStack(spacing: 0) {
+                                    ForEach(Array(group.events.enumerated()), id: \.element.id) { index, event in
+                                        if index > 0 { Divider().overlay(Theme.Colors.divider) }
+                                        ActivityRow(event: event)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                .listStyle(.inset)
             }
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .background(Theme.Colors.surfaceWindow)
         .task { await appState.refreshActivity() }
+    }
+}
+
+/// Filter pill: height 30, radius 15; selected = ink fill, inverted text.
+struct FilterPill: View {
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(selected ? Theme.Colors.onInk : Theme.Colors.ink)
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(Capsule().fill(selected ? Theme.Colors.ink : Theme.Colors.surfaceCard))
+                .overlay(Capsule().strokeBorder(selected ? Theme.Colors.ink : Theme.Colors.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -96,60 +139,56 @@ struct ActivityRow: View {
     let event: PKDEvent
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.lg) {
-            Image(systemName: Self.icon(event.kind))
-                .foregroundStyle(Self.color(event.kind))
-                .frame(width: Sizing.statusDot * 2)
-
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                // pkd's text already leads with the port
-                Text(event.text)
-                    .textStyle(.rowTitle)
-                    .lineLimit(2)
-                HStack(spacing: Spacing.sm) {
-                    if let process = event.process {
-                        Text(process)
-                    }
-                    if let pid = event.pid {
-                        Text(verbatim: "pid \(pid)")
-                    }
-                    if let actor = event.actorLabel {
-                        Text(actor)
-                    }
-                }
-                .textStyle(.rowSubtitle)
-                .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Text(event.date, format: .dateTime.hour().minute().second())
-                .textStyle(.metadata)
-                .foregroundStyle(.secondary)
+        HStack(spacing: 14) {
+            Text(event.date, format: .dateTime.hour().minute())
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
+                .frame(width: 44, alignment: .leading)
                 .help(event.date.formatted(date: .abbreviated, time: .standard))
+
+            KindBadge(text: Self.label(event.kind), colors: Self.colors(event.kind))
+                .frame(width: 74)
+
+            // pkd's text already leads with the port
+            Text(event.text)
+                .font(.system(size: 13))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(event.process ?? "")
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.chipLocal.fg)
+                .lineLimit(1)
+                .frame(width: 110, alignment: .leading)
+
+            Text(event.actorLabel ?? "")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.Colors.muted)
+                .lineLimit(1)
+                .frame(width: 100, alignment: .trailing)
         }
-        .padding(.vertical, Spacing.xxs)
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, 11)
     }
 
-    static func icon(_ kind: String) -> String {
+    static func label(_ kind: String) -> String {
         switch kind {
-        case "opened": "arrow.up.circle.fill"
-        case "closed": "arrow.down.circle"
-        case "killed": "xmark.octagon.fill"
-        case "clash": "exclamationmark.triangle.fill"
-        case "rule": "bolt.fill"
-        case "route": "arrow.triangle.branch"
-        default: "circle"
+        case "opened": "open"
+        case "closed": "close"
+        case "killed": "kill"
+        default: kind
         }
     }
 
-    static func color(_ kind: String) -> Color {
+    static func colors(_ kind: String) -> ChipColors {
         switch kind {
-        case "opened": Theme.Colors.statusSuccess
-        case "killed": Theme.Colors.danger
-        case "clash": Theme.Colors.statusWarning
-        case "rule": Theme.Colors.link
-        default: .secondary
+        case "opened": Theme.Colors.kindOpen
+        case "closed": Theme.Colors.kindClose
+        case "killed", "crashed": Theme.Colors.kindCrash
+        case "clash": Theme.Colors.kindClash
+        case "rule": Theme.Colors.kindRule
+        case "route": Theme.Colors.kindRoute
+        default: Theme.Colors.kindClose
         }
     }
 }
