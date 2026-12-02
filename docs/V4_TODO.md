@@ -109,7 +109,7 @@ Designs for everything below are on the v4 Design canvas.
 - [x] #128 macOS inspector widened the window and never gave it back: measured in the app at 900 pt, old 900 → 1298 → 1398, now 900 → 1301 → 900
 - [x] #47 hosts-file names (kubefwd) for listening addresses in `ports.list`, `pk ls`, `pk ui` and all three apps. Linux VM with a kubefwd-style line, restored after
 - [x] #54 named tunnels create their hostname's DNS record (`cloudflared tunnel route dns`, never overwriting). Stub-tested; not against a real account
-- [ ] #75 macOS memory over time: see the measurement below
+- [x] #75 memory over time. macOS app (release, local scan, no pkd) 20 min: footprint flat at 81 MB. App connected to pkd, 2 h: flat at 62 MB, 66 MB after a burst of 900 short-lived listeners. Found in pkd: every process that ever held a port stayed in the scanner's sysinfo table (sysinfo only drops a dead pid it is asked about); fixed in core. 900 short-lived listeners: old pkd 5.0 → 7.3 → 8.7 → 9.7 MB, still climbing; new 5.0 → 6.3 → 7.4 → 7.4 MB, flat. The issue's multi-GB growth was in v3's own scanning; not reproduced in v4 within 2 h
 - [x] #37 tracks an open upstream SPM bug (swiftlang/swift-package-manager#4482); `build-app.sh` keeps its workaround
 - [x] Tests left a `PortKillerTests-<UUID>.plist` per run in ~/Library/Preferences; they now share one suite and clean their keys
 
