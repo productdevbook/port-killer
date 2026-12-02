@@ -80,7 +80,10 @@ mod tests {
         assert_eq!(hosts.len(), 2);
         assert_eq!(
             hosts[&"127.1.29.1".parse::<IpAddr>().unwrap()],
-            ["prometheus-pushgateway.monitoring", "prometheus-pushgateway-monitoring"]
+            [
+                "prometheus-pushgateway.monitoring",
+                "prometheus-pushgateway-monitoring"
+            ]
         );
         assert_eq!(hosts[&"10.0.0.5".parse::<IpAddr>().unwrap()], ["db.local"]);
     }
