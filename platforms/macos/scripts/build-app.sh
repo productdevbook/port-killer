@@ -31,7 +31,8 @@ fi
 echo "🔨 Building release binary..."
 swift build -c release --arch arm64 --arch x86_64
 KS_ACCESSOR=$(find .build -path "*KeyboardShortcuts.build*" -ipath "*release*" -name resource_bundle_accessor.swift | head -1)
-if [ -n "$KS_ACCESSOR" ] && grep -q "Bundle.main.resourceURL" "$KS_ACCESSOR"; then
+# PK_FORCE_KS_PATCH=1 takes the old-toolchain path anyway, to test it
+if [ -z "$PK_FORCE_KS_PATCH" ] && [ -n "$KS_ACCESSOR" ] && grep -q "Bundle.main.resourceURL" "$KS_ACCESSOR"; then
 echo "  ✅ Bundle.module finds Contents/Resources with this toolchain; no patch needed"
 else
 # --- Patch for older toolchains (unindented: heredocs below) ---
