@@ -20,7 +20,9 @@ ports.
 - **`pk ui`**: a live terminal view with Services, Ports, Routes and
   Activity tabs, a filter, stop with confirmation, and quick tunnels.
 - **Routes**: `pk expose` shares a port through a Cloudflare quick or named
-  tunnel, Tailscale serve or funnel, or ngrok. `pk forward` runs a
+  tunnel, Tailscale serve or funnel, ngrok, Inspectr, or any tool you
+  describe under `[[providers]]`. A named tunnel creates its hostname's DNS
+  record when there is none. `pk forward` runs a
   `kubectl port-forward` that reconnects when it drops. Routes survive
   daemon restarts. A tunnel that never goes live fails with the provider's
   reason instead of hanging.
@@ -36,7 +38,15 @@ ports.
   `[[machines]]` in the config adds machines to the inventory, live when the
   remote runs its own `pkd`. Windows hosts work too.
 - **Clashes**: when `pk free` had to clear a port, the activity log records
-  what held it.
+  what held it. On Linux with the helper, a server that fails to start
+  because its port is taken shows up too, and rules can react to it.
+- **Traffic per port**: bytes in and out next to CPU and memory, in
+  `pk history`, `pk compare` and the apps' charts.
+- **Privileged helper** (`sudo pk helper install`, optional): ports of root
+  and other users show their process (macOS, Linux); on Windows it lets pkd
+  count bytes per port.
+- Ports on addresses named in the hosts file (kubefwd's `127.1.x.y`) show
+  the name.
 - **`pk migrate`** brings v3 settings into `config.toml`: favorites, watched
   ports, auto-kill rules, refresh interval and Kubernetes forwards.
 - Shell completions for bash, zsh, fish and PowerShell.
@@ -49,3 +59,12 @@ ports.
   name, and are hidden unless you ask for them.
 - Ephemeral ports that open and close within moments no longer flood the
   activity log.
+
+### Fixed
+
+- The apps stopped every Cloudflare quick tunnel and `kubectl port-forward`
+  on the machine when they opened, quit or cleaned up, including ones started
+  by hand, by other tools or by `pkd` (#131). They now stop only the
+  processes they started.
+- macOS: the window grew each time the inspector opened and never shrank
+  back (#128).

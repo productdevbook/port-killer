@@ -102,3 +102,14 @@ Designs for everything below are on the v4 Design canvas.
 - [x] v4 README (install, commands, rule format checked against `pkd`, crate map)
 - [x] Website: `website/` is one static page (no build): what PortKiller does, the share card drawn by `pk card` as the hero, CLI and config examples, install. Light/dark, checked at 1280 and 390 px. `.github/workflows/website.yml` publishes it to GitHub Pages on pushes to main that touch `website/`; Pages has to be switched to "GitHub Actions" in the repo settings once, and a custom domain is up to you
 - [x] `CHANGELOG.md` for v4.0.0 (unreleased)
+
+## Open issues taken in v4
+
+- [x] #131 apps killed every cloudflared quick tunnel / kubectl port-forward on the machine: each app now records the PIDs it starts (with start time) and cleans up only those. Windows VM: a cloudflared started by hand survives the app's launch
+- [x] #128 macOS inspector widened the window and never gave it back: measured in the app at 900 pt, old 900 → 1298 → 1398, now 900 → 1301 → 900
+- [x] #47 hosts-file names (kubefwd) for listening addresses in `ports.list`, `pk ls`, `pk ui` and all three apps. Linux VM with a kubefwd-style line, restored after
+- [x] #54 named tunnels create their hostname's DNS record (`cloudflared tunnel route dns`, never overwriting). Stub-tested; not against a real account
+- [ ] #75 macOS memory over time: see the measurement below
+- [x] #37 tracks an open upstream SPM bug (swiftlang/swift-package-manager#4482); `build-app.sh` keeps its workaround
+- [x] Tests left a `PortKillerTests-<UUID>.plist` per run in ~/Library/Preferences; they now share one suite and clean their keys
+
