@@ -288,11 +288,11 @@ class Window(Adw.ApplicationWindow):
                 head.append(stop_all)
             box.append(head)
             for i, s in enumerate(services):
-                text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=230, valign=Gtk.Align.CENTER)
-                text.append(label(s["name"], "pk-row-title", ellipsize=3))
+                text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=210, valign=Gtk.Align.CENTER)
+                text.append(label(s["name"], "pk-row-title", ellipsize=3, max_width_chars=26))
                 sub = model.service_sub(s)
                 if sub:
-                    text.append(label(sub, "pk-row-sub", ellipsize=3))
+                    text.append(label(sub, "pk-row-sub", ellipsize=3, max_width_chars=26))
                 chips = hbox(4, hexpand=True, valign=Gtk.Align.CENTER)
                 for port in s.get("ports", []):
                     for kind, text_ in chips_by_port.get(port, []):
