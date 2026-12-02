@@ -29,6 +29,9 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                Text("Settings")
+                    .font(.system(size: 22, weight: .bold))
+
                 // MARK: - General
                 GeneralSettingsSection()
 

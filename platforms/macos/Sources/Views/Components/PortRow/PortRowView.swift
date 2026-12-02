@@ -42,6 +42,7 @@ struct PortRowView: View {
 
     var body: some View {
         content
+            .opacity(style == .table && port.processType == .system ? 0.6 : 1)
             .background(rowBackground)
             .contentShape(Rectangle())
             .onHover { isHovered = $0 }
@@ -248,8 +249,7 @@ struct PortRowView: View {
                         .foregroundStyle(Theme.Colors.favorite)
                 }
                 Text(port.displayPort)
-                    .font(.system(.body, design: .monospaced))
-                    .fontWeight(.medium)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
                     .lineLimit(1)
                 if appState.isWatching(port.port) {
                     Image(systemName: "eye.fill")
@@ -258,21 +258,21 @@ struct PortRowView: View {
                 }
                 TunnelExposureBadge(port: port.port, compact: true)
             }
-            .frame(width: 110, alignment: .leading)
+            .frame(width: 84, alignment: .leading)
             .opacity(isKilling ? 0.5 : 1)
 
             // Process name (custom name replaces it when set)
             Text(appState.displayName(for: port))
-                .font(.callout)
+                .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
                 .opacity(isKilling ? 0.5 : 1)
 
             Spacer()
 
             // PID
-            Text("PID \(String(port.pid))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text("pid \(String(port.pid))")
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
                 .opacity(isKilling ? 0.5 : 1)
 
             // Kill button or loading
@@ -321,7 +321,7 @@ struct PortRowView: View {
         Group {
             switch style {
             case .table:
-                isHovered ? Color.primary.opacity(0.05) : Color.clear
+                isHovered ? Theme.Colors.hover : Color.clear
             case .nested:
                 isHovered ? Color.primary.opacity(0.03) : Color.clear
             case .menuBar:

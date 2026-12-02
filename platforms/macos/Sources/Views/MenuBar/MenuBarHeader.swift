@@ -13,36 +13,34 @@ struct MenuBarHeader: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            Image(systemName: "network")
-                .foregroundStyle(.secondary)
-            HStack(spacing: Spacing.xs) {
+            HStack(spacing: Spacing.md) {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.tertiary)
-                    .font(.caption)
-                TextField("Search...", text: $searchText)
+                    .foregroundStyle(Theme.Colors.muted)
+                    .font(.system(size: 12, weight: .semibold))
+                TextField("Port, process, :3000…", text: $searchText)
                     .textFieldStyle(.plain)
-                    .font(.callout)
+                    .font(.system(size: 12))
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Theme.Colors.muted)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .background(.quaternary)
-            .cornerRadius(6)
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.Colors.surfaceField))
             Text("\(portCount)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, Spacing.xxs)
-                .background(.tertiary.opacity(0.3))
-                .clipShape(Capsule())
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.Colors.surfaceField))
+                .help("Ports listening")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, Spacing.md)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.top, Spacing.lg)
+        .padding(.bottom, Spacing.md)
     }
 }

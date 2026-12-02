@@ -72,7 +72,7 @@ struct PortTableView: View {
             } label: {
                 HStack(spacing: Spacing.xs) {
                     Text("★")
-                        .font(.caption.weight(.medium))
+                        .font(.system(size: 11, weight: .semibold)).textCase(.uppercase).tracking(0.5)
                     if sortOrder == .actions {
                         Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
                             .font(.caption2)
@@ -98,7 +98,7 @@ struct PortTableView: View {
             } label: {
                 HStack(spacing: Spacing.xs) {
                     Text("Process")
-                        .font(.caption.weight(.medium))
+                        .font(.system(size: 11, weight: .semibold)).textCase(.uppercase).tracking(0.5)
                     if sortOrder == .process {
                         Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
                             .font(.caption2)
@@ -115,14 +115,14 @@ struct PortTableView: View {
             headerButton("User", .user, width: 70)
             Spacer()
             Text("Actions")
-                .font(.caption.weight(.medium))
+                .font(.system(size: 11, weight: .semibold)).textCase(.uppercase).tracking(0.5)
                 .foregroundStyle(.secondary)
                 .frame(width: 80)
         }
         .padding(.leading, Spacing.xl)
         .padding(.trailing, Spacing.xl)
         .padding(.vertical, Spacing.md)
-        .background(Theme.Colors.surfaceCard)
+        .background(Theme.Colors.tableHeader)
     }
 
     /// Creates a sortable header button
@@ -137,7 +137,7 @@ struct PortTableView: View {
         } label: {
             HStack(spacing: Spacing.xs) {
                 Text(title)
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 11, weight: .semibold)).textCase(.uppercase).tracking(0.5)
                 if sortOrder == order {
                     Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
                         .font(.caption2)
@@ -180,7 +180,7 @@ struct PortTableView: View {
             if expandedProcesses.contains(group.id) {
                 ForEach(group.ports) { port in
                     NestedPortListRow(port: port)
-                        .background(appState.selectedPortID == port.id ? Color.accentColor.opacity(0.2) : Color.clear)
+                        .background(appState.selectedPortID == port.id ? Theme.Colors.rowAccent : Color.clear)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             appState.selectedPortID = port.id
@@ -194,7 +194,7 @@ struct PortTableView: View {
     private var listView: some View {
         ForEach(sortedPorts) { port in
             PortListRow(port: port)
-                .background(appState.selectedPortID == port.id ? Color.accentColor.opacity(0.2) : Color.clear)
+                .background(appState.selectedPortID == port.id ? Theme.Colors.rowAccent : Color.clear)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     appState.selectedPortID = port.id

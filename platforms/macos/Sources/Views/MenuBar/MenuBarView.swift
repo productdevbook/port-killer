@@ -122,8 +122,6 @@ struct MenuBarView: View {
         VStack(spacing: 0) {
             MenuBarHeader(searchText: $searchText, portCount: filteredPorts.count + filteredPortForwardConnections.count)
 
-            Divider()
-
             MenuBarPortList(
                 filteredPorts: filteredPorts,
                 filteredPortForwardConnections: filteredPortForwardConnections,
@@ -134,7 +132,7 @@ struct MenuBarView: View {
                 state: state
             )
 
-            Divider()
+            Divider().overlay(Theme.Colors.border)
 
             MenuBarActions(
                 confirmingKillAll: $confirmingKillAll,
@@ -145,6 +143,7 @@ struct MenuBarView: View {
             )
         }
         .frame(width: 340)
+        .background(Theme.Colors.surfaceWindow)
         .onAppear {
             updateCachedData()
             state.namedTunnelManager.discoverIfNeeded()

@@ -48,12 +48,9 @@ struct MenuBarActions: View {
                         Task { await state.killAll(targets) }
                         confirmingKillAll = false
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.Colors.danger)
-                    .controlSize(.small)
+                    .buttonStyle(.pk(.destructive))
                     Button("Cancel") { confirmingKillAll = false }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.pk(.secondary))
                 }
                 .padding(.horizontal, Spacing.lg)
                 .padding(.vertical, Spacing.sm)
@@ -109,21 +106,22 @@ struct MenuItemButton: View {
             HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
                     .frame(width: 16)
-                    .foregroundStyle(isDestructive ? .red : .primary)
+                    .foregroundStyle(isDestructive ? Theme.Colors.dangerText : Theme.Colors.muted)
                 Text(title)
-                    .foregroundStyle(isDestructive ? .red : .primary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(isDestructive ? Theme.Colors.dangerText : Theme.Colors.ink)
                 Spacer()
                 if let shortcut = shortcut {
                     Text("⌘\(shortcut)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Theme.Colors.muted)
                 }
             }
             .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.sm)
+            .frame(minHeight: 30)
             .contentShape(Rectangle())
-            .background(isHovered ? Color.accentColor : Color.clear)
-            .foregroundStyle(isHovered ? .white : .primary)
+            .background(RoundedRectangle(cornerRadius: 7).fill(isHovered ? Theme.Colors.surfaceField : Color.clear))
+            .padding(.horizontal, Spacing.sm)
         }
         .buttonStyle(.plain)
         .modifier(CommandKey(shortcut))

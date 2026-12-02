@@ -40,8 +40,9 @@ struct PortDetailView: View {
                 // Actions
                 actionsSection
             }
-            .padding()
+            .padding(18)
         }
+        .background(Theme.Colors.surfaceCard)
         .confirmationDialog(
             "Kill Process",
             isPresented: $showKillConfirmation
@@ -68,78 +69,70 @@ struct PortDetailView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            HStack(spacing: Spacing.lg) {
-                IconBadge(systemName: port.processType.icon, color: port.processType.color)
+        VStack(alignment: .leading, spacing: 6) {
+            PortNameField(port: port)
 
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    PortNameField(port: port)
+            Text("\(port.processName) · :\(String(port.port))\(port.pid > 0 ? " · pid \(port.pid)" : "")")
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.muted)
 
-                    Text("Port \(String(port.port))")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-            }
-
-            HStack(spacing: Spacing.md) {
-                Text(port.processType.rawValue)
-                    .font(.caption)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.xs)
-                    .background(port.processType.color.opacity(0.2))
-                    .foregroundStyle(port.processType.color)
-                    .clipShape(Capsule())
+            HStack(spacing: Spacing.sm) {
+                chip(port.processType.rawValue, ChipColors(bg: Theme.Colors.surfaceField, fg: Theme.Colors.chipLocal.fg))
 
                 if appState.isFavorite(port.port) {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "star.fill")
-                        Text("Favorite")
-                    }
-                    .font(.caption)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.xs)
-                    .background(Theme.Colors.favorite.opacity(0.2))
-                    .foregroundStyle(Theme.Colors.favorite)
-                    .clipShape(Capsule())
+                    chip("Favorite", Theme.Colors.kindClash, icon: "star.fill")
                 }
 
                 if appState.isWatching(port.port) {
-                    HStack(spacing: Spacing.xs) {
-                        Image(systemName: "eye.fill")
-                        Text("Watching")
-                    }
-                    .font(.caption)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.xs)
-                    .background(Theme.Colors.info.opacity(0.2))
-                    .foregroundStyle(Theme.Colors.info)
-                    .clipShape(Capsule())
+                    chip("Watching", Theme.Colors.chipTailnet, icon: "eye.fill")
                 }
-
-                Spacer()
             }
+            .padding(.top, 2)
         }
     }
 
+    private func chip(_ text: String, _ colors: ChipColors, icon: String? = nil) -> some View {
+        HStack(spacing: Spacing.xs) {
+            if let icon { Image(systemName: icon) }
+            Text(text)
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .foregroundStyle(colors.fg)
+        .background(RoundedRectangle(cornerRadius: Radius.sm).fill(colors.bg))
+    }
+
     private var detailsGrid: some View {
-        VStack(alignment: .leading, spacing: Spacing.xl) {
-            LazyVGrid(columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible())
-            ], alignment: .leading, spacing: Spacing.xl) {
-                DetailRow(title: "Port", value: String(port.port))
-                DetailRow(title: "Process", value: port.processName)
-                DetailRow(title: "PID", value: String(port.pid))
-                DetailRow(title: "Address", value: port.address)
-                DetailRow(title: "User", value: port.user)
-                DetailRow(title: "File Descriptor", value: port.fd)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: Spacing.md) {
+                StatTile(value: ":\(String(port.port))", caption: "Port")
+                StatTile(value: port.pid > 0 ? String(port.pid) : "—", caption: "PID")
+                StatTile(value: port.user, caption: "User")
+            }
+
+            VStack(alignment: .leading, spacing: 9) {
+                kv("Process", port.processName)
+                kv("Address", port.address)
+                kv("Descriptor", port.fd)
                 PortTypePicker(port: port)
             }
 
             PortFolderRow(port: port)
         }
+    }
+
+    private func kv(_ key: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.lg) {
+            Text(key)
+                .foregroundStyle(Theme.Colors.muted)
+                .frame(width: 76, alignment: .leading)
+            Text(value.isEmpty ? "—" : value)
+                .font(.system(size: 12, design: .monospaced))
+                .textSelection(.enabled)
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 12))
     }
 
     private var exposures: [PortExposure] {
@@ -202,8 +195,7 @@ struct PortDetailView: View {
     private var commandSection: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
-                Text("Command")
-                    .font(.headline)
+                SectionLabel("Command")
                 Spacer()
                 Button {
                     NSPasteboard.general.clearContents()
@@ -212,15 +204,14 @@ struct PortDetailView: View {
                     Label("Copy", systemImage: "doc.on.doc")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.pk(.secondary))
             }
 
             Text(port.command.count > AppConstants.maxCommandLength
                 ? String(port.command.prefix(AppConstants.maxCommandLength)) + "..."
                 : port.command)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.Colors.ink)
                 .textSelection(.enabled)
                 .padding(Spacing.lg)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,8 +222,7 @@ struct PortDetailView: View {
 
     private var actionsSection: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            Text("Actions")
-                .font(.headline)
+            SectionLabel("Actions")
 
             VStack(spacing: Spacing.md) {
                 FavoriteWatchButtons(portNumber: port.port, style: .labeled)
@@ -241,14 +231,13 @@ struct PortDetailView: View {
                 if port.isActive {
                     tunnelSection
 
-                    Button(role: .destructive) {
+                    Button {
                         showKillConfirmation = true
                     } label: {
-                        Text("Kill Process")
+                        Text("Kill process")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.Colors.danger)
+                    .buttonStyle(.pk(.primary, height: 36, fullWidth: true))
                 }
             }
         }
@@ -278,7 +267,7 @@ struct PortDetailView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.pk(.secondary, height: 36, fullWidth: true))
             .help("Create a public URL for this port via Cloudflare Tunnel")
         }
     }
