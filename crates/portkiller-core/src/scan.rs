@@ -214,6 +214,23 @@ impl Scanner {
     }
 
     fn processes(&mut self, pids: &HashSet<u32>) -> BTreeMap<u32, ProcessInfo> {
+        // sysinfo drops a dead process only when it is asked about it, so
+        // check on the ones that no longer listen; otherwise every process
+        // that ever held a port stays in memory for the daemon's lifetime
+        let gone: Vec<Pid> = self
+            .system
+            .processes()
+            .keys()
+            .filter(|p| !pids.contains(&p.as_u32()))
+            .copied()
+            .collect();
+        if !gone.is_empty() {
+            self.system.refresh_processes_specifics(
+                ProcessesToUpdate::Some(&gone),
+                true,
+                ProcessRefreshKind::nothing(),
+            );
+        }
         let wanted: Vec<Pid> = pids.iter().map(|&p| Pid::from_u32(p)).collect();
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::Some(&wanted),
@@ -278,13 +295,18 @@ impl Scanner {
 
     /// All descendants of a process, parents before children, for tree kills
     pub fn descendants(&mut self, pid: u32) -> Vec<u32> {
-        self.system.refresh_processes_specifics(
+        // A throwaway table: loading every process into the scanner's own
+        // would have each later scan re-check all of them
+        let Ok(mut system) = System::new_with_specifics(sysinfo::RefreshKind::nothing()) else {
+            return Vec::new();
+        };
+        system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
             ProcessRefreshKind::nothing(),
         );
         let mut children: HashMap<Pid, Vec<Pid>> = HashMap::new();
-        for p in self.system.processes().values() {
+        for p in system.processes().values() {
             if let Some(parent) = p.parent() {
                 children.entry(parent).or_default().push(p.pid());
             }
@@ -315,6 +337,24 @@ pub fn now_ms() -> u64 {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn forgets_processes_that_stopped_listening() {
+        let mut scanner = Scanner::new(ScanOptions::default()).unwrap();
+        // Three short-lived processes, each scanned while it existed, then gone
+        for _ in 0..3 {
+            let mut child = std::process::Command::new("sleep")
+                .arg("30")
+                .spawn()
+                .unwrap();
+            let pid = child.id();
+            scanner.processes(&HashSet::from([pid]));
+            child.kill().unwrap();
+            child.wait().unwrap();
+        }
+        scanner.processes(&HashSet::from([std::process::id()]));
+        assert_eq!(scanner.system.processes().len(), 1);
+    }
 
     #[test]
     fn finds_our_own_listener() {
