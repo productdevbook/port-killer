@@ -37,9 +37,10 @@ struct CompareSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
-            Text("Compare Ports")
-                .font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: 16) {
+            SheetTitle(title: "Compare ports", subtitle: phase == .choosing
+                ? "Pick 2 to 8 ports, start, then put the same load on each (a benchmark, a test run)."
+                : nil)
 
             switch phase {
             case .choosing: choosing
@@ -47,58 +48,100 @@ struct CompareSheet: View {
             case .done(let report): result(report)
             case .failed(let message):
                 AlertBanner(icon: "exclamationmark.triangle.fill", title: "Compare failed", message: message, tint: Theme.Colors.statusError)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
 
-            HStack {
+            HStack(spacing: 8) {
+                if chosen.count > 0 && phase == .choosing {
+                    Text("\(chosen.count) selected")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.muted)
+                }
                 Spacer()
                 Button(phase == .choosing ? "Cancel" : "Close") { dismiss() }
+                    .buttonStyle(.pk(.secondary, height: 40))
                     .keyboardShortcut(.cancelAction)
                 if phase == .choosing {
-                    Button("Start") { start() }
+                    Button("Compare") { start() }
+                        .buttonStyle(.pk(.primary, height: 40))
                         .keyboardShortcut(.defaultAction)
                         .disabled(chosen.count < 2 || chosen.count > 8)
                 }
             }
         }
-        .padding(Spacing.xl)
-        .frame(width: 520)
+        .pkSheet(width: 600)
+    }
+
+    /// One color per compared port, in selection order
+    private static let palette: [Color] = [
+        Color(nsColor: NSColor(hex: 0x3987E5)), Color(nsColor: NSColor(hex: 0xD95926)),
+        Color(nsColor: NSColor(hex: 0x199E70)), Color(nsColor: NSColor(hex: 0x9B6AE0)),
+        Color(nsColor: NSColor(hex: 0xE0A41B)), Color(nsColor: NSColor(hex: 0xD6457A)),
+        Color(nsColor: NSColor(hex: 0x4FB0C6)), Color(nsColor: NSColor(hex: 0x7A8B99)),
+    ]
+
+    private func swatch(_ port: Int) -> Color {
+        let index = chosen.sorted().firstIndex(of: port) ?? 0
+        return Self.palette[index % Self.palette.count]
     }
 
     private var choosing: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Pick 2 to 8 ports, start, then put the same load on each (a benchmark, a test run).")
-                .textStyle(.rowSubtitle)
-                .foregroundStyle(.secondary)
-            List(candidates, id: \.port) { candidate in
-                Toggle(isOn: Binding(
-                    get: { chosen.contains(candidate.port) },
-                    set: { on in
-                        if on { chosen.insert(candidate.port) } else { chosen.remove(candidate.port) }
-                    }
-                )) {
-                    HStack {
-                        Text(verbatim: ":\(candidate.port)")
-                            .textStyle(.portNumber)
-                        Text(candidate.name)
-                            .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            PageCard {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(candidates.enumerated()), id: \.element.port) { index, candidate in
+                            if index > 0 { Divider().overlay(Theme.Colors.divider) }
+                            let on = chosen.contains(candidate.port)
+                            Button {
+                                if on { chosen.remove(candidate.port) } else { chosen.insert(candidate.port) }
+                            } label: {
+                                HStack(spacing: 14) {
+                                    Image(systemName: on ? "checkmark.square.fill" : "square")
+                                        .foregroundStyle(on ? Theme.Colors.ink : Theme.Colors.muted)
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(on ? swatch(candidate.port) : Theme.Colors.border)
+                                        .frame(width: 10, height: 10)
+                                    Text(verbatim: ":\(candidate.port)")
+                                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                        .frame(width: 64, alignment: .leading)
+                                    Text(candidate.name)
+                                        .font(.system(size: 14, weight: .semibold))
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 46)
+                                .background(on ? Theme.Colors.rowAccent : Color.clear)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
+                .frame(height: 240)
             }
-            .frame(height: 220)
-            Picker("Watch for", selection: $seconds) {
-                Text("15 s").tag(15)
-                Text("30 s").tag(30)
-                Text("1 min").tag(60)
-                Text("5 min").tag(300)
+
+            HStack(spacing: 10) {
+                SectionLabel("Watch for")
+                Spacer()
+                ForEach([(15, "15 s"), (30, "30 s"), (60, "1 min"), (300, "5 min")], id: \.0) { option in
+                    FilterPill(label: option.1, selected: seconds == option.0) { seconds = option.0 }
+                }
             }
-            .pickerStyle(.segmented)
         }
     }
 
     private func watching(_ until: Date) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Watching \(chosen.sorted().map { ":\($0)" }.joined(separator: ", ")). Put your load on them now.")
-            ProgressView(timerInterval: Date.now...until, countsDown: true)
+        PageCard {
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                HStack(spacing: 8) {
+                    StatusDot(color: Theme.Colors.statusSuccess)
+                    Text("Live · watching \(chosen.sorted().map { ":\($0)" }.joined(separator: ", ")). Put your load on them now.")
+                        .font(.system(size: 13))
+                }
+                ProgressView(timerInterval: Date.now...until, countsDown: true)
+            }
+            .padding(Spacing.xl)
         }
     }
 
@@ -107,50 +150,58 @@ struct CompareSheet: View {
     }
 
     private func result(_ report: PKDCompareReport) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Grid(alignment: .leading, horizontalSpacing: Spacing.lg, verticalSpacing: Spacing.sm) {
-                GridRow {
-                    Text("")
-                    Text("CPU avg")
-                    Text("CPU p95")
-                    Text("Memory peak")
-                    Text("Conns peak")
-                    if showsTraffic(report) {
-                        Text("Traffic")
-                    }
-                }
-                .textStyle(.rowSubtitle)
-                .foregroundStyle(.secondary)
-                ForEach(report.rows) { row in
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            PageCard {
+                Grid(alignment: .leading, horizontalSpacing: Spacing.lg, verticalSpacing: 10) {
                     GridRow {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: ":\(row.port)")
-                                .textStyle(.portNumber)
-                            Text(row.service ?? row.runtime)
-                                .textStyle(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(String(format: "%.1f%%", row.cpuPercent.avg))
-                        Text(String(format: "%.1f%%", row.cpuPercent.p95))
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(row.rssBytes.max), countStyle: .memory))
-                        Text(String(Int(row.connections.max)))
+                        Text("Port")
+                        Text("CPU avg")
+                        Text("CPU p95")
+                        Text("Memory peak")
+                        Text("Conns peak")
                         if showsTraffic(report) {
-                            Text(ByteCountFormatter.string(fromByteCount: row.traffic, countStyle: .binary))
+                            Text("Traffic")
                         }
                     }
-                    .textStyle(.metadata)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.Colors.muted)
+                    Divider().overlay(Theme.Colors.divider)
+                    ForEach(report.rows) { row in
+                        GridRow {
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(swatch(row.port))
+                                    .frame(width: 9, height: 9)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(verbatim: ":\(row.port)")
+                                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    Text(row.service ?? row.runtime)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Theme.Colors.muted)
+                                }
+                            }
+                            Text(String(format: "%.1f%%", row.cpuPercent.avg))
+                            Text(String(format: "%.1f%%", row.cpuPercent.p95))
+                            Text(ByteCountFormatter.string(fromByteCount: Int64(row.rssBytes.max), countStyle: .memory))
+                            Text(String(Int(row.connections.max)))
+                            if showsTraffic(report) {
+                                Text(ByteCountFormatter.string(fromByteCount: row.traffic, countStyle: .binary))
+                            }
+                        }
+                        .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    }
                 }
+                .padding(Spacing.xl)
             }
             if report.rows.contains(where: { $0.restarts > 0 }) {
-                Text("A port changed process during the run; its numbers mix both.")
-                    .textStyle(.footnote)
-                    .foregroundStyle(Theme.Colors.statusWarning)
+                NoticeRow(mark: "!", text: "A port changed process during the run; its numbers mix both.", warning: true)
             }
             if DaemonSync.pk != nil {
                 HStack {
                     Toggle("Square card", isOn: $square)
                     Spacer()
-                    Button("Save Share Card…") { saveCard(report) }
+                    Button("Save share card…") { saveCard(report) }
+                        .buttonStyle(.pk(.secondary, height: 36))
                 }
             }
         }

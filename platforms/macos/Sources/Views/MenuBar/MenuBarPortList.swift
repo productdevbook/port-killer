@@ -83,18 +83,12 @@ struct MenuBarPortList: View {
 
     private func sectionHeader(_ title: String, icon: String, color: Color) -> some View {
         HStack(spacing: Spacing.sm) {
-            Image(systemName: icon)
-                .font(.caption2)
-                .foregroundStyle(color)
-            Text(title)
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+            SectionLabel(title)
             Spacer()
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, Spacing.sm)
-        .background(Color.primary.opacity(0.03))
+        .padding(.horizontal, Spacing.xl)
+        .padding(.top, Spacing.lg)
+        .padding(.bottom, Spacing.xs)
     }
 
     private var connectionsByNamespace: [(namespace: String, connections: [PortForwardConnectionState])] {

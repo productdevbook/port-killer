@@ -18,7 +18,7 @@ struct Card<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(border, lineWidth: 0.5)
+                    .strokeBorder(border, lineWidth: 1)
             )
     }
 }

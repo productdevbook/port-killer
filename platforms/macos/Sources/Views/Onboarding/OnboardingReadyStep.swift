@@ -10,12 +10,11 @@ struct OnboardingReadyStep: View {
                 .foregroundColor(Theme.Colors.statusSuccess)
 
             Text("You're All Set!")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+                .font(.system(size: 24, weight: .bold))
 
             Text("PortKiller is ready to use.\nLook for the icon in your menu bar.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.Colors.muted)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
 

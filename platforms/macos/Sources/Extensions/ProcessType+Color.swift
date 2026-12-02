@@ -11,10 +11,10 @@ extension ProcessType {
     /// Color associated with this process type for UI display
     var color: Color {
         switch self {
-        case .webServer: return .blue
-        case .database: return .purple
-        case .development: return .orange
-        case .system: return .gray
+        case .webServer: return Theme.Colors.link
+        case .database: return Theme.Colors.chipCluster.fg
+        case .development: return Theme.Colors.statusWarning
+        case .system: return Theme.Colors.neutral
         case .other: return .secondary
         }
     }

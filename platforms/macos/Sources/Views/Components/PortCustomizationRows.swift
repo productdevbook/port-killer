@@ -23,8 +23,7 @@ struct PortNameField: View {
     var body: some View {
         TextField(port.processName, text: $draft)
             .textFieldStyle(.plain)
-            .font(.title2)
-            .fontWeight(.semibold)
+            .font(.system(size: 18, weight: .bold))
             .lineLimit(1)
             .focused($focused)
             .onSubmit { focused = false }
@@ -59,8 +58,7 @@ struct PortDescriptionEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack {
-                Text("Description")
-                    .font(.headline)
+                SectionLabel("Description")
                 Spacer()
                 if appState.customization(for: port.port)?.description != nil {
                     Button("Clear") {

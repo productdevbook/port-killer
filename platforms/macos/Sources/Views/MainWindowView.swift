@@ -168,6 +168,7 @@ struct MainWindowView: View {
         default:
             VStack(spacing: 0) {
                 PortTableView()
+                    .background(Theme.Colors.surfaceCard)
 
                 // Status bar
                 statusBar
@@ -212,8 +213,8 @@ struct MainWindowView: View {
                     Text("\(appState.ports.count) ports listening")
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(Theme.Colors.muted)
 
             Spacer()
 

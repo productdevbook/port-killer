@@ -29,7 +29,7 @@ struct CloudflaredSettingsSection: View {
                             Text("Tunnel protocol")
                                 .fontWeight(.medium)
                             Text("Choose how cloudflared connects to Cloudflare (applies to new tunnels)")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }
 
@@ -61,7 +61,7 @@ struct CloudflaredSettingsSection: View {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(Theme.Colors.statusSuccess)
                                     Text("Installed")
-                                        .font(.caption)
+                                        .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                 }
                             } else {
@@ -69,7 +69,7 @@ struct CloudflaredSettingsSection: View {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(Theme.Colors.statusError)
                                     Text("Not found")
-                                        .font(.caption)
+                                        .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -103,7 +103,7 @@ struct CloudflaredSettingsSection: View {
                         if let path = effectivePath {
                             HStack(spacing: Spacing.xs) {
                                 Text("Using:")
-                                    .font(.caption)
+                                    .font(.system(size: 12))
                                     .foregroundStyle(.tertiary)
                                 Text(path)
                                     .font(.system(.caption, design: .monospaced))

@@ -12,11 +12,11 @@ extension CloudflareTunnelStatus {
     /// Color used for the status indicator dot.
     var color: Color {
         switch self {
-        case .idle: .secondary.opacity(0.3)
-        case .starting: .orange
-        case .active: .green
-        case .stopping: .orange
-        case .error: .red
+        case .idle: Theme.Colors.statusIdle
+        case .starting: Theme.Colors.statusWarning
+        case .active: Theme.Colors.statusSuccess
+        case .stopping: Theme.Colors.statusWarning
+        case .error: Theme.Colors.statusError
         }
     }
 }
@@ -25,11 +25,11 @@ extension NamedTunnelStatus {
     /// Color used for the status indicator dot.
     var color: Color {
         switch self {
-        case .stopped: .secondary.opacity(0.3)
-        case .starting: .orange
-        case .running: .green
-        case .stopping: .orange
-        case .error: .red
+        case .stopped: Theme.Colors.statusIdle
+        case .starting: Theme.Colors.statusWarning
+        case .running: Theme.Colors.statusSuccess
+        case .stopping: Theme.Colors.statusWarning
+        case .error: Theme.Colors.statusError
         }
     }
 }

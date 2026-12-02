@@ -17,34 +17,29 @@ struct AutomationsView: View {
     @State private var failure: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Spacing.md) {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
+            PageHeader(title: "Automations") {
                 Text("Run by the daemon, also while the app is closed")
-                    .textStyle(.rowSubtitle)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Button {
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.Colors.muted)
+                Button("New") {
                     editing = PKDRule(
                         id: "app-\(UUID().uuidString.prefix(8).lowercased())",
                         name: "",
                         when: .opened,
                         then: [.notify(message: nil)]
                     )
-                } label: {
-                    Label("New Automation", systemImage: "plus")
                 }
+                .buttonStyle(.pk(.strong, height: 32))
             }
-            .padding(Spacing.lg)
 
             if let failure {
                 AlertBanner(icon: "exclamationmark.triangle.fill", title: "Not saved", message: failure, tint: Theme.Colors.statusError) {
                     Button("Dismiss") { self.failure = nil }
+                        .buttonStyle(.pk(.secondary))
                 }
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
-
-            Divider()
 
             if appState.rules.isEmpty {
                 ContentUnavailableView {
@@ -54,27 +49,33 @@ struct AutomationsView: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                List(appState.rules) { rule in
-                    AutomationRow(rule: rule, onToggle: { enabled in
-                        save { rules in
-                            if let i = rules.firstIndex(where: { $0.id == rule.id }) { rules[i].enabled = enabled }
-                        }
-                    })
-                    .contextMenu {
-                        if !rule.isFromAppSettings {
-                            Button("Edit…") { editing = rule }
-                            Button("Delete", role: .destructive) {
-                                save { $0.removeAll { $0.id == rule.id } }
+                ScrollView {
+                    VStack(spacing: Spacing.lg) {
+                        ForEach(appState.rules) { rule in
+                            AutomationRow(rule: rule, onToggle: { enabled in
+                                save { rules in
+                                    if let i = rules.firstIndex(where: { $0.id == rule.id }) { rules[i].enabled = enabled }
+                                }
+                            })
+                            .contextMenu {
+                                if !rule.isFromAppSettings {
+                                    Button("Edit…") { editing = rule }
+                                    Button("Delete", role: .destructive) {
+                                        save { $0.removeAll { $0.id == rule.id } }
+                                    }
+                                }
+                            }
+                            .onTapGesture(count: 2) {
+                                if !rule.isFromAppSettings { editing = rule }
                             }
                         }
                     }
-                    .onTapGesture(count: 2) {
-                        if !rule.isFromAppSettings { editing = rule }
-                    }
                 }
-                .listStyle(.inset)
             }
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .background(Theme.Colors.surfaceWindow)
         .sheet(item: $editing) { rule in
             RuleEditor(rule: rule) { edited in
                 save { rules in
@@ -101,31 +102,60 @@ struct AutomationRow: View {
     let onToggle: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.lg) {
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(spacing: Spacing.sm) {
+        PageCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
                     Text(rule.name.isEmpty ? rule.id : rule.name)
-                        .textStyle(.rowTitle)
+                        .font(.system(size: 14, weight: .bold))
                     if rule.isFromAppSettings {
-                        Badge(text: "from Settings", color: .secondary)
+                        Text("from Settings")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.Colors.muted)
+                            .padding(.horizontal, 7)
+                            .frame(height: 20)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.Colors.surfaceField))
                     }
+                    Spacer()
+                    Text(rule.enabled ? "On" : "Off")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(rule.enabled ? Theme.Colors.statusSuccess : Theme.Colors.muted)
+                    Toggle("Enabled", isOn: Binding(get: { rule.enabled }, set: onToggle))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .disabled(rule.isFromAppSettings)
+                        .help(rule.isFromAppSettings ? "Change this under Watched ports or Auto-kill in Settings" : "")
                 }
-                Text(rule.summary)
-                    .textStyle(.rowSubtitle)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                block("When", Theme.Colors.ruleWhen, [rule.when.summary])
+                if !rule.conditions.isEmpty {
+                    block("If", Theme.Colors.ruleIf, rule.conditions.map(\.summary))
+                }
+                block("Then", Theme.Colors.ruleThen, rule.then.map(\.summary))
             }
-
-            Spacer()
-
-            Toggle("Enabled", isOn: Binding(get: { rule.enabled }, set: onToggle))
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .controlSize(.small)
-                .disabled(rule.isFromAppSettings)
-                .help(rule.isFromAppSettings ? "Change this under Watched ports or Auto-kill in Settings" : "")
+            .padding(.horizontal, Spacing.xl)
+            .padding(.vertical, 14)
         }
-        .padding(.vertical, Spacing.xxs)
-        .opacity(rule.enabled ? 1 : 0.6)
+        .opacity(rule.enabled ? 1 : 0.65)
+    }
+
+    private func block(_ label: String, _ color: Color, _ parts: [String]) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(label.uppercased())
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(0.9)
+                .foregroundStyle(color)
+                .frame(width: 44, alignment: .leading)
+            HStack(spacing: 8) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    Text(part)
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.Colors.surfaceField))
+                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.Colors.border, lineWidth: 1))
+                }
+            }
+        }
     }
 }

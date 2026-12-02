@@ -16,37 +16,33 @@ struct RoutesView: View {
     @State private var failure: String?
     @State private var stopping: Set<String> = []
 
+    private var outbound: [PKDRoute] { appState.routes.filter { !$0.isInbound } }
+    private var inbound: [PKDRoute] { appState.routes.filter(\.isInbound) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Spacing.md) {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
+            PageHeader(title: "Routes") {
                 Text("\(appState.routes.filter(\.isActive).count) running")
-                    .textStyle(.rowSubtitle)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Button {
-                    showExpose = true
-                } label: {
-                    Label("Expose Port", systemImage: "plus")
-                }
-
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.Colors.muted)
                 Button {
                     Task { await appState.refreshRoutes() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .buttonStyle(.pk(.secondary, height: 32))
                 .help("Reload")
+                Button("Expose port") { showExpose = true }
+                    .buttonStyle(.pk(.strong, height: 32))
             }
-            .padding(Spacing.lg)
 
             if let failure {
                 AlertBanner(icon: "exclamationmark.triangle.fill", title: "Route failed", message: failure, tint: Theme.Colors.statusError) {
                     Button("Dismiss") { self.failure = nil }
+                        .buttonStyle(.pk(.secondary))
                 }
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
-
-            Divider()
 
             if appState.routes.isEmpty {
                 ContentUnavailableView {
@@ -54,28 +50,55 @@ struct RoutesView: View {
                 } description: {
                     Text("Share a local port through Cloudflare, Tailscale or ngrok, or bring a Kubernetes service to localhost with `pk forward`")
                 } actions: {
-                    Button("Expose Port") { showExpose = true }
+                    Button("Expose port") { showExpose = true }
+                        .buttonStyle(.pk(.primary, height: 36))
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                List(appState.routes) { route in
-                    RouteRow(route: route, stopping: stopping.contains(route.id)) {
-                        stopping.insert(route.id)
-                        Task {
-                            failure = await appState.stopRoute(route.id)
-                            stopping.remove(route.id)
-                        }
+                ScrollView {
+                    VStack(spacing: Spacing.xl) {
+                        group("Outbound", sub: "Local ports shared out", routes: outbound)
+                        group("Inbound", sub: "Cluster services forwarded to localhost", routes: inbound)
                     }
                 }
-                .listStyle(.inset)
             }
         }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 18)
+        .background(Theme.Colors.surfaceWindow)
         .sheet(isPresented: $showExpose) {
             ExposeSheet { start in
                 failure = await appState.startRoute(start)
             }
         }
         .task { await appState.refreshRoutes() }
+    }
+
+    @ViewBuilder
+    private func group(_ title: String, sub: String, routes: [PKDRoute]) -> some View {
+        if !routes.isEmpty {
+            PageCard {
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(title).font(.system(size: 14, weight: .bold))
+                        Text(sub).font(.system(size: 12)).foregroundStyle(Theme.Colors.muted)
+                        Spacer()
+                    }
+                    .padding(.horizontal, Spacing.xl)
+                    .padding(.vertical, Spacing.lg)
+                    ForEach(routes) { route in
+                        Divider().overlay(Theme.Colors.divider)
+                        RouteRow(route: route, stopping: stopping.contains(route.id)) {
+                            stopping.insert(route.id)
+                            Task {
+                                failure = await appState.stopRoute(route.id)
+                                stopping.remove(route.id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -84,38 +107,45 @@ struct RouteRow: View {
     let stopping: Bool
     let onStop: () -> Void
 
-    var body: some View {
-        HStack(spacing: Spacing.lg) {
-            Image(systemName: route.isInbound ? "arrow.down.left" : "arrow.up.right")
-                .foregroundStyle(.secondary)
-                .frame(width: Sizing.statusDot * 2)
+    private var target: String {
+        route.address?.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+            ?? route.spec.resource ?? "—"
+    }
 
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(spacing: Spacing.sm) {
-                    Text(verbatim: ":\(route.spec.localPort)")
-                        .textStyle(.portNumber)
-                    Text(route.provider)
-                        .textStyle(.rowTitle)
-                    Badge(text: route.state, color: Self.color(route.state))
-                }
-                if let detail = route.error ?? route.reason {
-                    Text(detail)
-                        .textStyle(.rowSubtitle)
-                        .foregroundStyle(route.error != nil ? Theme.Colors.statusError : .secondary)
-                        .lineLimit(2)
-                } else if let address = route.address {
-                    if let url = URL(string: address), url.scheme?.hasPrefix("http") == true {
-                        Link(address, destination: url)
-                            .textStyle(.rowSubtitle)
-                    } else {
-                        Text(address)
-                            .textStyle(.rowSubtitle)
-                            .textSelection(.enabled)
-                    }
+    var body: some View {
+        HStack(spacing: 14) {
+            StatusDot(color: Self.color(route.state))
+                .accessibilityHidden(true)
+
+            HStack(spacing: 8) {
+                if route.isInbound {
+                    RouteChip(label: route.spec.resource ?? "cluster", kind: .cluster)
+                    arrow
+                    RouteChip(label: "kubectl", kind: .cluster)
+                    arrow
+                    RouteChip(label: "localhost:\(route.spec.localPort)")
+                } else {
+                    RouteChip(label: "localhost:\(route.spec.localPort)")
+                    arrow
+                    RouteChip(label: route.provider, kind: route.chipKind)
+                    arrow
+                    RouteChip(label: target, kind: route.chipKind)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(route.state.capitalized)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Self.color(route.state))
+                if let detail = route.error ?? route.reason {
+                    Text(detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.Colors.muted)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 130, alignment: .trailing)
 
             if let address = route.address, route.isActive {
                 Button {
@@ -123,22 +153,26 @@ struct RouteRow: View {
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.pk(.secondary))
                 .help("Copy address")
             }
 
             if route.isActive {
                 if stopping {
-                    ProgressView()
-                        .controlSize(.small)
+                    ProgressView().controlSize(.small).frame(width: 48)
                 } else {
                     Button("Stop", action: onStop)
-                        .controlSize(.small)
+                        .buttonStyle(.pk(.destructive))
                 }
             }
         }
-        .padding(.vertical, Spacing.xxs)
-        .opacity(route.isActive ? 1 : 0.6)
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, 12)
+        .opacity(route.isActive ? 1 : 0.65)
+    }
+
+    private var arrow: some View {
+        Text("→").foregroundStyle(Theme.Colors.neutral).accessibilityHidden(true)
     }
 
     static func color(_ state: String) -> Color {
@@ -146,7 +180,7 @@ struct RouteRow: View {
         case "live": Theme.Colors.statusSuccess
         case "starting", "reconnecting": Theme.Colors.statusWarning
         case "failed": Theme.Colors.statusError
-        default: .secondary
+        default: Theme.Colors.statusIdle
         }
     }
 }
@@ -170,32 +204,31 @@ struct ExposeSheet: View {
     }
 
     var body: some View {
-        Form {
-            TextField("Local port", text: $port)
-            Picker("Through", selection: $via) {
+        VStack(alignment: .leading, spacing: 18) {
+            SheetTitle(title: "Expose a port", subtitle: "Share a local port. The route keeps running after the app quits.")
+
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Local port")
+                TextField("3000", text: $port)
+                    .pkField()
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Through")
                 ForEach(PKDRouteStart.exposeProviders, id: \.via) { provider in
-                    Text(provider.title).tag(provider.via)
+                    ChoiceCard(name: provider.title, selected: via == provider.via) { via = provider.via }
                 }
                 ForEach(custom, id: \.self) { name in
-                    Text(name).tag("custom:\(name)")
+                    ChoiceCard(name: name, signature: "custom", selected: via == "custom:\(name)") { via = "custom:\(name)" }
                 }
             }
-        }
-        .task {
-            let client = PKDClient()
-            let configured = await Task.detached {
-                ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
-            }.value
-            custom = configured + Self.builtinProviders.filter { !configured.contains($0) }
-        }
-        .formStyle(.grouped)
-        .frame(width: 360)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Expose") {
+
+            SheetFooter(
+                actionTitle: "Expose",
+                actionDisabled: portNumber == nil || starting,
+                onCancel: { dismiss() },
+                onAction: {
                     guard let portNumber else { return }
                     starting = true
                     Task {
@@ -203,8 +236,15 @@ struct ExposeSheet: View {
                         dismiss()
                     }
                 }
-                .disabled(portNumber == nil || starting)
-            }
+            )
+        }
+        .pkSheet(width: 460)
+        .task {
+            let client = PKDClient()
+            let configured = await Task.detached {
+                ((try? client.call("config.get", [String: String](), as: PKDProvidersConfig.self))?.providers ?? []).map(\.name)
+            }.value
+            custom = configured + Self.builtinProviders.filter { !configured.contains($0) }
         }
     }
 }

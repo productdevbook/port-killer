@@ -30,15 +30,17 @@ struct SettingsGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Spacing.md) {
                 Image(systemName: icon)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.Colors.muted)
                 Text(title)
-                    .font(.headline)
+                    .font(.system(size: 15, weight: .bold))
             }
 
-            content
+            VStack(spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.Colors.surfaceCard)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Theme.Colors.border, lineWidth: 1))
         }
     }
 }
@@ -57,7 +59,8 @@ struct SettingsRowContainer<Content: View>: View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, Spacing.lg)
+            .padding(.vertical, Spacing.md)
+            .frame(minHeight: 56)
     }
 }
 
@@ -74,11 +77,12 @@ struct SettingsToggleRow: View {
             Toggle(isOn: $isOn) {
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(title)
-                        .fontWeight(.medium)
+                        .font(.system(size: 13, weight: .semibold))
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.Colors.muted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
         }
@@ -105,16 +109,16 @@ struct SettingsButtonRow: View {
 
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(title)
-                            .fontWeight(.medium)
+                            .font(.system(size: 13, weight: .semibold))
                         Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.Colors.muted)
                     }
 
                     Spacer()
 
                     Image(systemName: "arrow.up.forward")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -143,16 +147,16 @@ struct SettingsLinkRow: View {
 
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(title)
-                            .fontWeight(.medium)
+                            .font(.system(size: 13, weight: .semibold))
                         Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.Colors.muted)
                     }
 
                     Spacer()
 
                     Image(systemName: "arrow.up.forward")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -167,6 +171,7 @@ struct SettingsLinkRow: View {
 struct SettingsDivider: View {
     var body: some View {
         Divider()
+            .overlay(Theme.Colors.divider)
             .padding(.leading, 50)
     }
 }

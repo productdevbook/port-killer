@@ -99,7 +99,7 @@ private struct DependencySettingsRow: View {
 
                         if !dependency.isRequired {
                             Text("(optional)")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.tertiary)
                         }
                     }
@@ -111,7 +111,7 @@ private struct DependencySettingsRow: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Theme.Colors.statusSuccess)
                             Text("Installed")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }
                     } else {
@@ -119,7 +119,7 @@ private struct DependencySettingsRow: View {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(Theme.Colors.statusError)
                             Text("Not found")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
 
                             if isInstalling {
@@ -166,7 +166,7 @@ private struct DependencySettingsRow: View {
                 if let path = effectivePath {
                     HStack(spacing: Spacing.xs) {
                         Text("Using:")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.tertiary)
                         Text(path)
                             .font(.system(.caption, design: .monospaced))
@@ -178,7 +178,7 @@ private struct DependencySettingsRow: View {
                 } else if let auto = autoPath {
                     HStack(spacing: Spacing.xs) {
                         Text("Auto-detected:")
-                            .font(.caption)
+                            .font(.system(size: 12))
                             .foregroundStyle(.tertiary)
                         Text(auto)
                             .font(.system(.caption, design: .monospaced))

@@ -32,7 +32,7 @@ struct PermissionsSection: View {
                             Text("Accessibility")
                                 .fontWeight(.medium)
                             Text(hasAccessibility ? "Permission granted" : "Required for global shortcuts")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }
 
@@ -40,7 +40,7 @@ struct PermissionsSection: View {
 
                         if hasAccessibility {
                             Text("Granted")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(Theme.Colors.statusSuccess)
                                 .padding(.horizontal, Spacing.md)
                                 .padding(.vertical, Spacing.xs)
@@ -69,7 +69,7 @@ struct PermissionsSection: View {
                             Text("Notifications")
                                 .fontWeight(.medium)
                             Text(notificationStatusText)
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
                         }
 
@@ -77,7 +77,7 @@ struct PermissionsSection: View {
 
                         if notificationStatus == .authorized {
                             Text("Enabled")
-                                .font(.caption)
+                                .font(.system(size: 12))
                                 .foregroundStyle(Theme.Colors.statusSuccess)
                                 .padding(.horizontal, Spacing.md)
                                 .padding(.vertical, Spacing.xs)

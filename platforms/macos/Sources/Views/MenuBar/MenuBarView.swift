@@ -118,23 +118,55 @@ struct MenuBarView: View {
         }
     }
 
+    /// pkd answered with services: show them by project, else the flat port list
+    private var showsServices: Bool {
+        state.daemonAvailable && !state.services.services.isEmpty
+    }
+
+    private var statTiles: some View {
+        HStack(spacing: 6) {
+            popoverTile("\(state.services.services.count)", "services up")
+            popoverTile("\(state.routes.filter { $0.state == "live" }.count)", "routes live")
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.bottom, 10)
+    }
+
+    private func popoverTile(_ value: String, _ caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 16, weight: .bold, design: .monospaced))
+            Text(caption).font(.system(size: 11)).foregroundStyle(Theme.Colors.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Theme.Colors.surfaceField))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             MenuBarHeader(searchText: $searchText, portCount: filteredPorts.count + filteredPortForwardConnections.count)
 
-            Divider()
+            if showsServices {
+                statTiles
+                MenuBarServicesList(state: state, searchText: searchText) {
+                    state.selectedSidebarItem = .allPorts
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            } else {
+                MenuBarPortList(
+                    filteredPorts: filteredPorts,
+                    filteredPortForwardConnections: filteredPortForwardConnections,
+                    groupedByProcess: groupedByProcess,
+                    useTreeView: useTreeView,
+                    expandedProcesses: $expandedProcesses,
+                    confirmingKillPort: $confirmingKillPort,
+                    state: state
+                )
+            }
 
-            MenuBarPortList(
-                filteredPorts: filteredPorts,
-                filteredPortForwardConnections: filteredPortForwardConnections,
-                groupedByProcess: groupedByProcess,
-                useTreeView: useTreeView,
-                expandedProcesses: $expandedProcesses,
-                confirmingKillPort: $confirmingKillPort,
-                state: state
-            )
-
-            Divider()
+            Divider().overlay(Theme.Colors.border)
 
             MenuBarActions(
                 confirmingKillAll: $confirmingKillAll,
@@ -145,9 +177,14 @@ struct MenuBarView: View {
             )
         }
         .frame(width: 340)
+        .background(Theme.Colors.surfaceWindow)
         .onAppear {
             updateCachedData()
             state.namedTunnelManager.discoverIfNeeded()
+            Task {
+                await state.refreshServices()
+                await state.refreshRoutes()
+            }
         }
         .onChange(of: state.ports) { _, _ in updateCachedData() }
         .onChange(of: searchText) { _, _ in updateCachedData() }

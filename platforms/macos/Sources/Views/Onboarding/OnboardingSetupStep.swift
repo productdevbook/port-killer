@@ -11,8 +11,7 @@ struct OnboardingSetupStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Quick Setup")
-                .font(.title2)
-                .fontWeight(.bold)
+                .font(.system(size: 24, weight: .bold))
                 .padding(.bottom, Spacing.xs)
 
             // Launch at Login
@@ -25,12 +24,13 @@ struct OnboardingSetupStep: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
             }
             .padding(Spacing.lg)
             .background(Theme.Colors.surfaceCard)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
 
             // Background daemon (only in the app bundle, which carries pkd)
             if DaemonAgent.isBundled {
@@ -43,6 +43,7 @@ struct OnboardingSetupStep: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .toggleStyle(.switch)
                     .onChange(of: runDaemon) { _, run in
@@ -51,7 +52,7 @@ struct OnboardingSetupStep: View {
                 }
                 .padding(Spacing.lg)
                 .background(Theme.Colors.surfaceCard)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.md))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
             // Notifications
@@ -82,18 +83,18 @@ struct OnboardingSetupStep: View {
                                 NSWorkspace.shared.open(url)
                             }
                         }
-                        .controlSize(.small)
+                        .buttonStyle(.pk(.secondary))
                     } else {
                         Button("Enable") {
                             requestPermission()
                         }
-                        .controlSize(.small)
+                        .buttonStyle(.pk(.primary))
                     }
                 }
             }
             .padding(Spacing.lg)
             .background(Theme.Colors.surfaceCard)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
 
             // Keyboard Shortcut
             VStack(alignment: .leading, spacing: Spacing.md) {
@@ -114,7 +115,7 @@ struct OnboardingSetupStep: View {
             }
             .padding(Spacing.lg)
             .background(Theme.Colors.surfaceCard)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
 
             Spacer()
         }

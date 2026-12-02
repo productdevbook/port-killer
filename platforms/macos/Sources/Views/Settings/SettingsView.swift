@@ -29,6 +29,9 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                Text("Settings")
+                    .font(.system(size: 22, weight: .bold))
+
                 // MARK: - General
                 GeneralSettingsSection()
 
@@ -65,11 +68,11 @@ struct SettingsView: View {
                                         .fontWeight(.medium)
                                     if let lastCheck = updateManager.lastUpdateCheckDate {
                                         Text("Last checked \(lastCheck.formatted(.relative(presentation: .named)))")
-                                            .font(.caption)
+                                            .font(.system(size: 12))
                                             .foregroundStyle(.secondary)
                                     } else {
                                         Text("Never checked for updates")
-                                            .font(.caption)
+                                            .font(.system(size: 12))
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -116,7 +119,7 @@ struct SettingsView: View {
                                     Text("Show Sponsors Window")
                                         .fontWeight(.medium)
                                     Text("How often to display the sponsors window")
-                                        .font(.caption)
+                                        .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                 }
 
@@ -142,7 +145,7 @@ struct SettingsView: View {
                                     Text("View Sponsors")
                                         .fontWeight(.medium)
                                     Text("See all current supporters")
-                                        .font(.caption)
+                                        .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                 }
 
@@ -165,7 +168,7 @@ struct SettingsView: View {
                                     Text("Developer")
                                         .fontWeight(.medium)
                                     Text("productdevbook")
-                                        .font(.caption)
+                                        .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()

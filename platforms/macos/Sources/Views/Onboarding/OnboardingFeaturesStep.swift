@@ -10,27 +10,30 @@ struct OnboardingFeaturesStep: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xl) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("What you can do")
-                .font(.title2)
-                .fontWeight(.bold)
+                .font(.system(size: 24, weight: .bold))
                 .padding(.bottom, Spacing.xs)
 
             ForEach(features, id: \.title) { feature in
                 HStack(spacing: 14) {
                     Image(systemName: feature.icon)
-                        .font(.title3)
+                        .font(.system(size: 15))
                         .foregroundStyle(feature.color)
                         .frame(width: 28, alignment: .center)
 
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(feature.title)
-                            .fontWeight(.medium)
+                            .font(.system(size: 14, weight: .semibold))
                         Text(feature.description)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.Colors.muted)
                     }
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 54)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.Colors.surfaceCard))
             }
         }
         .padding(32)
